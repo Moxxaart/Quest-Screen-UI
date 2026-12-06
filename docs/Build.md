@@ -14,7 +14,7 @@ The client output is `bin/Release/netstandard2.1/QuestScreenUI.dll` and the serv
 
 ## Package a release
 
-1. Match the client project version, the `BepInPlugin` attribute in `Plugin.cs`, and the archive version. The server component has its own version. The 0.1.16 archive ships server version 0.1.14.
+1. Match the versions in both project files, the `BepInPlugin` attribute in `Plugin.cs`, and the archive filename. The server metadata reads its version from the assembly. Use `com.moxxaart.questscreenui` for the client plugin, the server metadata, and the Forge card.
 2. Create a ZIP named `QuestScreenUI-<version>-SPT-4.1.6.zip`. Put `BepInEx` and `SPT_Runtime` at the root of the archive.
 3. Verify that both DLLs match the Release builds and that the license and both locale files are included. Attach the ZIP to the GitHub release.
 

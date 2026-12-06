@@ -12,7 +12,7 @@ The mod also adds markers to quest rows. One tooltip shows whether the quest is 
 
 ## Installation
 
-1. Download `QuestScreenUI-0.1.16-SPT-4.1.6.zip` from the repository's **Releases** tab.
+1. Download `QuestScreenUI-0.1.17-SPT-4.1.6.zip` from the repository's **Releases** tab.
 2. Close the client and SPT Server. Extract the ZIP into your **SPT 4.1.6** folder, merging `BepInEx` and `SPT_Runtime`.
 3. Start SPT Server and the game, then open **Character → Tasks** from the main menu.
 

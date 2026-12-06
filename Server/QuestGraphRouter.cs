@@ -14,8 +14,8 @@ namespace QuestScreenUI.Server;
 
 public sealed class QuestScreenMetadata : IModMetadata
 {
-    public string ModGuid { get; init; } = "com.moxxaart.questscreenui.server";
-    public string Name { get; init; } = "Quest Screen UI";
+    public string ModGuid { get; init; } = "com.moxxaart.questscreenui";
+    public string Name { get; init; } = "QuestScreenUI";
     public string Author { get; init; } = "Moxxaart";
     public List<string>? Contributors { get; init; }
     public SemanticVersioning.Version Version { get; init; } =
