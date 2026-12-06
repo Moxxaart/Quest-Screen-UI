@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>QuestScreenUI</AssemblyName>
+    <Version>0.1.16</Version>
+    <Authors>Moxxaart</Authors>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Server/**/*.cs" />
+    <Reference Include="0Harmony" HintPath="$(SPTPath)/BepInEx/core/0Harmony.dll" Private="false" />
+    <Reference Include="BepInEx" HintPath="$(SPTPath)/BepInEx/core/BepInEx.dll" Private="false" />
+    <Reference Include="Assembly-CSharp" HintPath="$(SPTPath)/EscapeFromTarkov_Data/Managed/Assembly-CSharp.dll" Private="false" />
+    <Reference Include="Comfort" HintPath="$(SPTPath)/EscapeFromTarkov_Data/Managed/Comfort.dll" Private="false" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(SPTPath)/EscapeFromTarkov_Data/Managed/Newtonsoft.Json.dll" Private="false" />
+    <Reference Include="spt-common" HintPath="$(SPTPath)/BepInEx/plugins/spt/spt-common.dll" Private="false" />
+    <Reference Include="Sirenix.Serialization" HintPath="$(SPTPath)/EscapeFromTarkov_Data/Managed/Sirenix.Serialization.dll" Private="false" />
+    <Reference Include="Unity.TextMeshPro" HintPath="$(SPTPath)/EscapeFromTarkov_Data/Managed/Unity.TextMeshPro.dll" Private="false" />
+    <Reference Include="UnityEngine" HintPath="$(SPTPath)/EscapeFromTarkov_Data/Managed/UnityEngine.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(SPTPath)/EscapeFromTarkov_Data/Managed/UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(SPTPath)/EscapeFromTarkov_Data/Managed/UnityEngine.ImageConversionModule.dll" Private="false" />
+    <Reference Include="UnityEngine.IMGUIModule" HintPath="$(SPTPath)/EscapeFromTarkov_Data/Managed/UnityEngine.IMGUIModule.dll" Private="false" />
+    <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(SPTPath)/EscapeFromTarkov_Data/Managed/UnityEngine.InputLegacyModule.dll" Private="false" />
+    <Reference Include="UnityEngine.TextRenderingModule" HintPath="$(SPTPath)/EscapeFromTarkov_Data/Managed/UnityEngine.TextRenderingModule.dll" Private="false" />
+    <Reference Include="UnityEngine.UI" HintPath="$(SPTPath)/EscapeFromTarkov_Data/Managed/UnityEngine.UI.dll" Private="false" />
+    <Reference Include="UnityEngine.UIModule" HintPath="$(SPTPath)/EscapeFromTarkov_Data/Managed/UnityEngine.UIModule.dll" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="locales/*.json" LogicalName="QuestScreenUI.locales.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="assets/*.png" LogicalName="QuestScreenUI.assets.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
