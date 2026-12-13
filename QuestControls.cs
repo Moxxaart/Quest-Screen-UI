@@ -308,7 +308,7 @@ namespace QuestScreenUI
             if (!ids.SequenceEqual(traderIds))
                 BuildTraderButtons(ids);
 
-            locations = quests.Select(QuestScreenView.Location).Distinct(StringComparer.Ordinal)
+            locations = quests.SelectMany(view.LocationsFor).Distinct(StringComparer.Ordinal)
                 .OrderBy(LocationName, StringComparer.CurrentCultureIgnoreCase).ToArray();
             statuses = quests.Select(quest => quest.QuestStatus).Where(value => value != EQuestStatus.Success)
                 .Distinct().OrderBy(value => value).ToArray();

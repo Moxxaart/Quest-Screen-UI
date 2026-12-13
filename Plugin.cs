@@ -16,8 +16,9 @@ using UnityEngine;
 
 namespace QuestScreenUI
 {
-    [BepInPlugin(Id, "Moxxaart-QuestScreenUI", "0.1.18")]
+    [BepInPlugin(Id, "Moxxaart-QuestScreenUI", "0.1.19")]
     [BepInDependency(VisitApiCompatibility.PluginId, BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency(QuestLocations.TaskListLocationsId, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.moxxaart.questscreenoptimization", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(TaskSearchId, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin : BaseUnityPlugin

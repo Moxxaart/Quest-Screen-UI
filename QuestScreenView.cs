@@ -19,6 +19,7 @@ namespace QuestScreenUI
         private readonly ConfigEntry<bool> hideLocked;
         private readonly ConfigEntry<bool> hideCompleted;
         private readonly NotesTask originalTemplate;
+        private readonly QuestLocations questLocations = new QuestLocations();
         private readonly List<NativeRect> moved = new List<NativeRect>();
         private readonly List<GameObject> owned = new List<GameObject>();
         private readonly List<Action> restoreText = new List<Action>();
@@ -106,10 +107,12 @@ namespace QuestScreenUI
             float controlsRight = listBounds.xMax - 8;
             bool separateRow = visitLayout != null || controlsRight - controlsLeft < 340;
             const float controlsHeight = 64;
+            const float controlsMaxWidth = 520;
             var tabs = Own(QuestUi.Rect(sortParent, "Quest trader tabs"));
             float tabsHeight = QuestControls.TrayHeight + (separateRow ? controlsHeight : 0);
+            float toolsWidth = Mathf.Min(listBounds.width - 16, controlsMaxWidth);
             Rect toolsBounds = separateRow
-                ? new Rect(listBounds.xMin + 8, top - controlsHeight, listBounds.width - 16, controlsHeight)
+                ? new Rect(controlsRight - toolsWidth, top - controlsHeight, toolsWidth, controlsHeight)
                 : new Rect(controlsLeft, top, controlsRight - controlsLeft, controlsHeight);
             bool usesLayout = sortParent.GetComponent<VerticalLayoutGroup>() is { isActiveAndEnabled: true } &&
                 scroll.parent == sortParent;
@@ -138,7 +141,7 @@ namespace QuestScreenUI
             if (separateRow && (usesLayout || visitLayout != null))
             {
                 tools.SetParent(tabs, false);
-                QuestUi.Box(tools, Vector2.up, Vector2.one, new Vector2(8, -controlsHeight), new Vector2(-8, 0));
+                QuestUi.Box(tools, Vector2.one, Vector2.one, new Vector2(-8 - toolsWidth, -controlsHeight), new Vector2(-8, 0));
             }
             else
             {
@@ -159,8 +162,26 @@ namespace QuestScreenUI
             if (visitLayout != null)
                 unbindVisitApiModes = VisitApiCompatibility.BindModes(screen, visitLayout);
 
+            FitScrollbar(tabs, scroll);
             RefreshControls();
             Plugin.ReportOpened();
+        }
+
+        private void FitScrollbar(RectTransform tabs, RectTransform scroll)
+        {
+            if (panel._scrollRect.verticalScrollbar?.transform is not RectTransform bar ||
+                bar.parent is not RectTransform parent)
+                return;
+
+            Canvas.ForceUpdateCanvases();
+            RectTransform viewport = panel._scrollRect.viewport ?? scroll;
+            float listTop = Mathf.Min(BoundsIn(viewport, parent).yMax, BoundsIn(tabs, parent).yMin);
+            Rect bounds = BoundsIn(bar, parent);
+            if (listTop >= bounds.yMax - 0.5f || listTop <= bounds.yMin)
+                return;
+
+            moved.Add(new NativeRect(bar));
+            bar.offsetMax += Vector2.up * (listTop - bounds.yMax);
         }
 
         private void MoveDownForTabs(RectTransform sort, RectTransform scroll, float shift)
@@ -272,7 +293,7 @@ namespace QuestScreenUI
             available = quests;
             if (trader != null && !quests.Any(quest => quest.Template.TraderId == trader))
                 trader = null;
-            if (location != null && !quests.Any(quest => Location(quest) == location))
+            if (location != null && !quests.Any(quest => questLocations.Matches(quest, location)))
                 location = null;
             if (status != null && !quests.Any(quest => quest.QuestStatus == status))
                 status = null;
@@ -295,7 +316,7 @@ namespace QuestScreenUI
 
         private bool Matches(Quest quest)
         {
-            if (trader != null && trader != quest.Template.TraderId || location != null && location != Location(quest) ||
+            if (trader != null && trader != quest.Template.TraderId || location != null && !questLocations.Matches(quest, location) ||
                 status != null && status != quest.QuestStatus)
                 return false;
             if (query.Length == 0)
@@ -319,8 +340,7 @@ namespace QuestScreenUI
         private static bool Contains(string? text, string word) =>
             text != null && text.IndexOf(word, StringComparison.CurrentCultureIgnoreCase) >= 0;
 
-        internal static string Location(Quest quest) =>
-            string.IsNullOrEmpty(quest.Template.LocationId) ? "any" : quest.Template.LocationId;
+        internal IEnumerable<string> LocationsFor(Quest quest) => questLocations.ForQuest(quest);
 
         private void RefreshControls() => controls?.UpdateOptions(available, trader, location, status);
 

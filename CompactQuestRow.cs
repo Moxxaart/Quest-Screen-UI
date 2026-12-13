@@ -14,6 +14,7 @@ namespace QuestScreenUI
         [SerializeField] private NotesTask row = null!;
         [SerializeField] private RectTransform headerContent = null!;
         [SerializeField] private Image background = null!;
+        [SerializeField] private QuestLocationTooltip locationTooltip = null!;
         private QuestMarker? unlockMarker;
         private QuestMarker? collectorMarker;
         private Color statusTint;
@@ -71,6 +72,7 @@ namespace QuestScreenUI
             root.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Height);
 
             style.PlaceProgress();
+            style.locationTooltip = row._locationLabel.gameObject.AddComponent<QuestLocationTooltip>();
             style.SetTraderColumn(true);
             return style;
         }
@@ -85,6 +87,7 @@ namespace QuestScreenUI
             row._traderAvatar.preserveAspect = true;
             PutText(row._taskLabel, showTrader ? 0.13f : 0.08f, 0.60f, TextAlignmentOptions.MidlineLeft);
             PutText(row._locationLabel, 0.60f, 0.73f, TextAlignmentOptions.Center);
+            row._locationLabel.raycastTarget = true;
             Put(row._statusBackground.rectTransform, headerContent, 0.73f, 0.86f, 2, -2, 1);
             PutText(row._statusLabel, 0.73f, 0.86f, TextAlignmentOptions.Center);
             if (row._timerLabel != null)
@@ -99,6 +102,8 @@ namespace QuestScreenUI
             if (row == null)
                 return;
 
+            if (!ReferenceEquals(BoundQuest, quest))
+                locationTooltip.Hide();
             BoundQuest = quest;
             var percent = row._progressView._percentages;
             if (!string.IsNullOrEmpty(percent.text) && char.IsDigit(percent.text[percent.text.Length - 1]))
