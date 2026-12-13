@@ -12,7 +12,7 @@ The mod also adds markers to quest rows. One tooltip shows whether the quest is 
 
 ## Installation
 
-1. Download `QuestScreenUI-0.1.17-SPT-4.1.6.zip` from the repository's **Releases** tab.
+1. Download `QuestScreenUI-0.1.18-SPT-4.1.6.zip` from the repository's **Releases** tab.
 2. Close the client and SPT Server. Extract the ZIP into your **SPT 4.1.6** folder, merging `BepInEx` and `SPT_Runtime`.
 3. Start SPT Server and the game, then open **Character → Tasks** from the main menu.
 
@@ -50,6 +50,7 @@ The English and Russian translations follow the game's language. To add a langua
 
 ## Compatibility
 
+- Supports the **VisitAPI 1.3.7** STORY layout. The filters stay beneath the tab bar, and Active Tasks and Operational Tasks switch correctly.
 - Fully compatible with my **Quest Screen Optimization** mod, which I recommend. Quest Screen UI handles the interface and filters, while Quest Screen Optimization loads quest rows as you scroll.
 - If you have Hj's Task Search installed, turn off **F12 → TaskSearch → 1. General → Enabled** and reopen **Character → Tasks**. You can leave **Enable in Trader View** on to keep search at traders. [Hj's Task Search](https://github.com/hjal-dev/Task-Search)
 - The compact interface works in **Character → Tasks** outside raids. The standard quest screens at traders are available as usual.

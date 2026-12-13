@@ -27,6 +27,7 @@ namespace QuestScreenUI
         private CompactQuestRow? rowStyle;
         internal QuestMarkerTooltip? Markers { get; private set; }
         private QuestControls? controls;
+        private Action? unbindVisitApiModes;
         private TMP_Text? emptyLabel;
         private string? nativeEmptyLabel;
         private List<Quest> available = new List<Quest>();
@@ -93,14 +94,17 @@ namespace QuestScreenUI
             var scroll = (RectTransform)panel._scrollRect.transform;
             var sort = panel._questsSortPanel.RectTransform;
             var sortParent = sort.parent as RectTransform ?? throw new InvalidOperationException("Missing sort panel parent.");
+            var visitLayout = VisitApiCompatibility.FindLayout(panel);
             Rect originalSort = BoundsIn(sort, sortParent);
             Rect listBounds = BoundsIn(panel.RectTransform, sortParent);
             if (listBounds.width < originalSort.width || listBounds.width > originalSort.width * 1.2f)
                 listBounds = BoundsIn(scroll, sortParent);
             float top = originalSort.yMax + 16;
-            float controlsLeft = Mathf.Max(RightEdgeOfModes(sortParent) + 12, listBounds.xMin + listBounds.width * 0.59f);
+            float controlsLeft = visitLayout == null
+                ? Mathf.Max(RightEdgeOfModes(sortParent) + 12, listBounds.xMin + listBounds.width * 0.59f)
+                : listBounds.xMin + 8;
             float controlsRight = listBounds.xMax - 8;
-            bool separateRow = controlsRight - controlsLeft < 340;
+            bool separateRow = visitLayout != null || controlsRight - controlsLeft < 340;
             const float controlsHeight = 64;
             var tabs = Own(QuestUi.Rect(sortParent, "Quest trader tabs"));
             float tabsHeight = QuestControls.TrayHeight + (separateRow ? controlsHeight : 0);
@@ -118,10 +122,12 @@ namespace QuestScreenUI
             }
             else
             {
+                if (visitLayout?.Find("QuestTypeGroup") is RectTransform modeBar)
+                    top = Mathf.Min(top, BoundsIn(modeBar, sortParent).yMin - 4);
                 AnchorToRect(tabs, sortParent,
                     new Rect(listBounds.xMin, top - tabsHeight, listBounds.width, tabsHeight));
                 QuestUi.IgnoreLayout(tabs);
-                MoveDownForTabs(sort, scroll, tabsHeight - 16);
+                MoveDownForTabs(sort, scroll, tabsHeight + originalSort.yMax - top);
             }
             var tray = QuestUi.Rect(tabs, "Quest trader tray");
             QuestUi.Box(tray, Vector2.zero, Vector2.right, Vector2.zero, new Vector2(0, QuestControls.TrayHeight));
@@ -129,7 +135,7 @@ namespace QuestScreenUI
 
             var tools = Own(QuestUi.Rect(sortParent, "Quest filters"));
             QuestUi.IgnoreLayout(tools);
-            if (separateRow && usesLayout)
+            if (separateRow && (usesLayout || visitLayout != null))
             {
                 tools.SetParent(tabs, false);
                 QuestUi.Box(tools, Vector2.up, Vector2.one, new Vector2(8, -controlsHeight), new Vector2(-8, 0));
@@ -150,6 +156,8 @@ namespace QuestScreenUI
             var font = originalTemplate._taskLabel.font;
             controls = tabs.gameObject.AddComponent<QuestControls>();
             controls.Initialize(this, tray, tools, font);
+            if (visitLayout != null)
+                unbindVisitApiModes = VisitApiCompatibility.BindModes(screen, visitLayout);
 
             RefreshControls();
             Plugin.ReportOpened();
@@ -495,6 +503,7 @@ namespace QuestScreenUI
             if (disposed)
                 return;
             disposed = true;
+            unbindVisitApiModes?.Invoke();
             controls?.Close();
             if (panel != null)
                 panel._notesTaskTemplate = originalTemplate;

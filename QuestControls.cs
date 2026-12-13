@@ -574,6 +574,7 @@ namespace QuestScreenUI
             StopAvatars();
         }
 
+        private void OnDisable() => CloseMenu();
         private void OnDestroy() => Close();
     }
 
