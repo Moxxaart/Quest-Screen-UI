@@ -4,6 +4,10 @@ Quest Screen UI adds a compact **Character → Tasks** screen with trader tabs, 
 
 ![Quest Screen UI on SPT 5.0.0](Screenshots/Full.PNG)
 
+**Trader contact and new quests**
+
+![Trader contact button and quests marked New](Screenshots/Full2_contact.PNG)
+
 ## Installation
 
 1. Download `QuestScreenUI-1.0.0-SPT-5.0.0.zip` from [Releases](https://github.com/Moxxaart/Quest-Screen-UI/releases).
