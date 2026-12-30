@@ -1,396 +1,304 @@
-using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Linq;
-using System.Reflection;
-using System.Reflection.Emit;
+using System.Text.RegularExpressions;
 using BepInEx;
-using BepInEx.Bootstrap;
 using BepInEx.Configuration;
+using BepInEx.Unity.IL2CPP;
 using EFT;
 using EFT.InventoryLogic;
 using EFT.Quests;
 using EFT.UI;
 using HarmonyLib;
 using UnityEngine;
+using QuestPredicate = Il2CppSystem.Func<EFT.Quests.Quest, bool>;
 
-namespace QuestScreenUI
+namespace QuestScreenUI;
+
+[BepInPlugin(Id, "Quest Screen UI", Version)]
+[BepInDependency("com.sptushonka.core", BepInDependency.DependencyFlags.HardDependency)]
+[BepInDependency("com.moxxaart.questscreenoptimization", BepInDependency.DependencyFlags.SoftDependency)]
+public sealed class Plugin : BasePlugin
 {
-    [BepInPlugin(Id, "Moxxaart-QuestScreenUI", "0.1.19")]
-    [BepInDependency(VisitApiCompatibility.PluginId, BepInDependency.DependencyFlags.SoftDependency)]
-    [BepInDependency(QuestLocations.TaskListLocationsId, BepInDependency.DependencyFlags.SoftDependency)]
-    [BepInDependency("com.moxxaart.questscreenoptimization", BepInDependency.DependencyFlags.SoftDependency)]
-    [BepInDependency(TaskSearchId, BepInDependency.DependencyFlags.SoftDependency)]
-    public sealed class Plugin : BaseUnityPlugin
+    public const string Id = "com.moxxaart.questscreenui";
+    public const string Version = "1.0.0";
+    private static readonly Regex SearchMark = new(@"<mark\s*=[^>]*>", RegexOptions.IgnoreCase);
+    private static Plugin instance = null!;
+    private ConfigEntry<bool> enabledOnOpen = null!;
+    private ConfigEntry<bool> hideLocked = null!;
+    private ConfigEntry<bool> hideCompleted = null!;
+    private ConfigEntry<bool> showInPersonOffers = null!;
+    private ConfigEntry<bool> showCollector = null!;
+    private ConfigEntry<bool> showUnlocks = null!;
+    private QuestRelationSource questRelations = null!;
+    private QuestLocations questLocations = null!;
+    private QuestPanel? current;
+    private QuestPanel? opening;
+    private TasksScreen? sideQuestScreen;
+    private bool refreshPending;
+
+    public override void Load()
     {
-        private const string Id = "com.moxxaart.questscreenui";
-        private const string TaskSearchId = "com.hj.tasksearch";
+        instance = this;
+        ModLocale.Initialize(Report);
+        enabledOnOpen = Bind("General", "settings_general", "Enabled", true, "config_enabled");
+        showInPersonOffers = Bind("General", "settings_general", "ShowInPersonQuestOffers", false, "config_in_person");
+        hideLocked = Bind("Filters", "settings_filters", "HideLocked", false, "config_hide_locked");
+        hideCompleted = Bind("Filters", "settings_filters", "HideCompleted", false, "config_hide_completed");
+        showCollector = Bind("Quest markers", "settings_markers", "ShowCollectorMarkers", true, "config_collector");
+        showUnlocks = Bind("Quest markers", "settings_markers", "ShowUnlockMarkers", true, "config_unlocks");
+        questLocations = new QuestLocations(Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location)!,
+            "quest-locations.json"));
 
-        private static readonly Dictionary<TasksPanel, QuestScreenView> Views =
-            new Dictionary<TasksPanel, QuestScreenView>();
-        private static Plugin? instance;
-        private readonly Harmony harmony = new Harmony(Id);
-        private readonly QuestGraphLoader graph = new QuestGraphLoader();
-        private ConfigEntry<bool> enabledOnOpen = null!;
-        private ConfigEntry<bool> showInPersonOffers = null!;
-        private ConfigEntry<bool> hideLocked = null!;
-        private ConfigEntry<bool> hideCompleted = null!;
-        private ConfigEntry<bool> showUnlockMarkers = null!;
-        private ConfigEntry<bool> showCollectorMarkers = null!;
-        private bool loggedSearchConflict;
-
-        private void Awake()
+        questRelations = new QuestRelationSource(Path.Combine(BepInEx.Paths.GameRootPath, "SPT_Runtime", "SPT_Data",
+            "database", "templates", "quests.json"));
+        var refresh = Config.Bind("Quest markers", "RefreshQuestGraph", false,
+            ModLocale.Describe("settings_markers", "graph_local_title", "graph_local_help", DrawGraphRefresh));
+        refresh.SettingChanged += (_, _) =>
         {
-            QuestLocale.Refresh();
-            enabledOnOpen = BindToggle("General", "Enabled", true, "config_enabled");
-            showInPersonOffers = BindToggle("General", "ShowInPersonQuestOffers", false, "config_in_person");
-            hideLocked = BindToggle("Filters", "HideLocked", false, "config_hide_locked");
-            hideCompleted = BindToggle("Filters", "HideCompleted", false, "config_hide_completed");
-            showUnlockMarkers = BindToggle("Quest markers", "ShowUnlockMarkers", true, "config_unlocks");
-            showCollectorMarkers = BindToggle("Quest markers", "ShowCollectorMarkers", true, "config_collector");
-            var refresh = Config.Bind("Quest markers", "RefreshQuestGraph", false,
-                new ConfigDescription(QuestLocale.Get("graph_refresh_help"), null,
-                    new SettingName("graph_refresh"), new SettingHelp("graph_refresh_help"),
-                    new ConfigurationManagerAttributes { CustomDrawer = DrawGraphRefresh, HideDefaultButton = true }));
-            refresh.SettingChanged += (_, _) =>
-            {
-                if (!refresh.Value)
-                    return;
-                refresh.Value = false;
-                graph.Refresh(manual: true);
-            };
-            instance = this;
-
-            try
-            {
-                Patch(typeof(TasksPanel), nameof(TasksPanel.ShowQuests), prefix: nameof(BeforeShowList), transpiler: nameof(FilterList));
-                Patch(typeof(NotesTask), nameof(NotesTask.Show), transpiler: nameof(BindRow),
-                    postfix: nameof(UpdateRow), finalizer: nameof(CleanFailedRow));
-                Patch(typeof(NotesTask), "OpenTask", transpiler: nameof(BindDetails), postfix: nameof(SelectRow));
-                Patch(typeof(NotesTask), "HideTask", postfix: nameof(DeselectRow));
-                Patch(typeof(QuestObjectiveView), nameof(QuestObjectiveView.Show), postfix: nameof(BindObjective));
-                Patch(typeof(QuestObjectiveView), "OnConditionChanged", postfix: nameof(RefreshObjective));
-                Patch(typeof(TasksScreen), nameof(TasksScreen.Show), prefix: nameof(BeforeOpen), postfix: nameof(AfterOpen),
-                    finalizer: nameof(FinishOpen));
-                Patch(typeof(TasksScreen), nameof(TasksScreen.Close), prefix: nameof(BeforeClose));
-                Logger.LogInfo("Ready. Open Character > Tasks.");
-            }
-            catch (Exception error)
-            {
-                instance = null;
-                harmony.UnpatchSelf();
-                Logger.LogWarning(error);
-            }
-        }
-
-        private void Update()
-        {
-            if (instance != this || !graph.Poll())
+            if (!refresh.Value)
                 return;
-            foreach (var view in Views.Values)
-                view.RefreshMarkers(graph.Relations!);
-        }
+            refresh.Value = false;
+            questRelations.Refresh();
+        };
 
-        private void DrawGraphRefresh(ConfigEntryBase entry)
+        var harmony = new Harmony(Id);
+        try
         {
-            QuestLocale.Refresh();
-            using var layout = new GUILayout.VerticalScope();
-            bool enabled = GUI.enabled;
-            GUI.enabled = enabled && !graph.IsLoading;
-            bool clicked = GUILayout.Button(QuestLocale.Get("graph_refresh_button"));
-            GUI.enabled = enabled;
-            GUILayout.Label(graph.Status);
-            if (clicked)
-                graph.Refresh(manual: true);
+            var show = AccessTools.Method(typeof(TasksPanel), nameof(TasksPanel.Show), [typeof(QuestPredicate)]);
+            harmony.Patch(show,
+                prefix: new HarmonyMethod(typeof(Plugin), nameof(BeginShow)) { priority = Priority.First },
+                postfix: new HarmonyMethod(typeof(Plugin), nameof(FinishShow)) { priority = Priority.Last },
+                finalizer: new HarmonyMethod(typeof(Plugin), nameof(RestoreOpening)));
+            harmony.Patch(AccessTools.Method(typeof(NotesTask), nameof(NotesTask.Show)),
+                prefix: new HarmonyMethod(typeof(Plugin), nameof(BindOfferRow)),
+                postfix: new HarmonyMethod(typeof(Plugin), nameof(FitBoundRow)));
+            harmony.Patch(AccessTools.Method(typeof(NotesTask), nameof(NotesTask._Init_b__36_0)),
+                postfix: new HarmonyMethod(typeof(Plugin), nameof(ColorRowSelection)));
+            harmony.Patch(AccessTools.Method(typeof(RichTextMarkWrapper), nameof(RichTextMarkWrapper.SetMask)),
+                postfix: new HarmonyMethod(typeof(Plugin), nameof(ColorSearchMatches)));
+            harmony.Patch(AccessTools.Method(typeof(QuestObjectiveView), nameof(QuestObjectiveView.Show)),
+                postfix: new HarmonyMethod(typeof(Plugin), nameof(BindObjective)));
+            harmony.Patch(AccessTools.Method(typeof(QuestObjectiveView), nameof(QuestObjectiveView.OnConditionChanged)),
+                postfix: new HarmonyMethod(typeof(Plugin), nameof(BindObjective)));
+            harmony.Patch(AccessTools.Method(typeof(TasksScreen), nameof(TasksScreen.ShowSideQuests)),
+                prefix: new HarmonyMethod(typeof(Plugin), nameof(SelectSideQuests)));
+            harmony.Patch(AccessTools.Method(typeof(TasksScreen), nameof(TasksScreen.ShowMainQuests)),
+                prefix: new HarmonyMethod(typeof(Plugin), nameof(LeaveSideQuests)));
+            harmony.Patch(AccessTools.Method(typeof(TasksScreen), nameof(TasksScreen.ShowDailyQuests)),
+                prefix: new HarmonyMethod(typeof(Plugin), nameof(LeaveSideQuests)));
+            // On 48982 this predicate runs before TasksFilterManager.Validate and the optimization's capture.
+            var stockVisibility = AccessTools.Method(AccessTools.Inner(typeof(TasksPanel), "__c"), "_Show_b__29_1");
+            harmony.Patch(stockVisibility, postfix: new HarmonyMethod(typeof(Plugin), nameof(IncludeOffer)));
+            AddComponent<QuestPanelDriver>();
         }
-
-        private sealed class ConfigurationManagerAttributes
+        catch (Exception error)
         {
-            public Action<ConfigEntryBase> CustomDrawer = null!;
-            public bool? HideDefaultButton;
+            harmony.UnpatchSelf();
+            Log.LogError($"Could not install the task screen patches: {error}");
+            return;
         }
-
-        private ConfigEntry<bool> BindToggle(string section, string key, bool defaultValue, string caption)
-        {
-            string help = caption + "_help";
-            return Config.Bind(section, key, defaultValue,
-                new ConfigDescription(QuestLocale.Get(help), null, new SettingName(caption), new SettingHelp(help)));
-        }
-
-        private sealed class SettingName : DisplayNameAttribute
-        {
-            internal SettingName(string key) : base(key) { }
-
-            public override string DisplayName
-            {
-                get
-                {
-                    QuestLocale.Refresh();
-                    return QuestLocale.Get(base.DisplayName);
-                }
-            }
-        }
-
-        private sealed class SettingHelp : DescriptionAttribute
-        {
-            internal SettingHelp(string key) : base(key) { }
-
-            public override string Description
-            {
-                get
-                {
-                    QuestLocale.Refresh();
-                    return QuestLocale.Get(base.Description);
-                }
-            }
-        }
-
-        private void Patch(Type type, string method, string? prefix = null, string? postfix = null,
-            string? transpiler = null, string? finalizer = null)
-        {
-            HarmonyMethod? Resolve(string? name) => name == null ? null :
-                new HarmonyMethod(AccessTools.DeclaredMethod(typeof(Plugin), name)) { priority = Priority.Last };
-
-            harmony.Patch(AccessTools.DeclaredMethod(type, method),
-                prefix: Resolve(prefix), postfix: Resolve(postfix), transpiler: Resolve(transpiler),
-                finalizer: Resolve(finalizer), ilmanipulator: null);
-        }
-
-        private static void BeforeOpen(TasksScreen __instance, QuestController __1)
-        {
-            BeforeClose(__instance);
-            var plugin = instance;
-            if (plugin == null || !plugin.enabledOnOpen.Value || TasksPanel.InRaid())
-                return;
-
-            if (Chainloader.PluginInfos.TryGetValue(TaskSearchId, out var search) &&
-                (search.Instance?.Config == null ||
-                !search.Instance.Config.TryGetEntry<bool>("1. General", "Enabled", out var enabled) || enabled.Value))
-            {
-                if (!plugin.loggedSearchConflict)
-                {
-                    plugin.Logger.LogInfo("TaskSearch is enabled. Using the standard quest interface.");
-                    plugin.loggedSearchConflict = true;
-                }
-                return;
-            }
-
-            var panel = __instance._tasksPanel;
-            if (panel == null || panel._notesTaskTemplate == null || panel._scrollRect == null || panel._questsSortPanel == null)
-                return;
-
-            var view = new QuestScreenView(__instance, plugin.showInPersonOffers.Value, plugin.hideLocked, plugin.hideCompleted);
-            Views.Add(panel, view);
-            try
-            {
-                QuestLocale.Refresh();
-                bool showUnlocks = plugin.showUnlockMarkers.Value;
-                bool showCollector = plugin.showCollectorMarkers.Value;
-                if (showUnlocks || showCollector)
-                    plugin.graph.Refresh();
-                view.PrepareRows(__1, showUnlocks, showCollector, plugin.graph.Relations);
-            }
-            catch (Exception error)
-            {
-                Report(error);
-                BeforeClose(__instance);
-            }
-        }
-
-        private static void AfterOpen(TasksScreen __instance)
-        {
-            if (!Views.TryGetValue(__instance._tasksPanel, out var view))
-                return;
-
-            try
-            {
-                view.Show();
-            }
-            catch (Exception error)
-            {
-                Report(error);
-                BeforeClose(__instance);
-                view.RebuildVanillaList();
-            }
-        }
-
-        private static void FinishOpen(TasksScreen __instance, Exception? __exception)
-        {
-            if (__exception != null)
-                BeforeClose(__instance);
-        }
-
-        private static void BeforeClose(TasksScreen __instance)
-        {
-            if (__instance._tasksPanel == null || !Views.TryGetValue(__instance._tasksPanel, out var view))
-                return;
-
-            Views.Remove(__instance._tasksPanel);
-            view.Dispose();
-        }
-
-        private static void BeforeShowList(TasksPanel __instance, Func<Quest, bool> __0)
-        {
-            if (Views.TryGetValue(__instance, out var view))
-                view.SetNativeFilter(__0);
-        }
-
-        private static IEnumerable<CodeInstruction> FilterList(IEnumerable<CodeInstruction> input)
-        {
-            var instructions = input.ToList();
-            CodeInstruction firstFilter = instructions.First(instruction => IsQuestLinq(instruction, nameof(Enumerable.Where)));
-            int filterIndex = instructions.IndexOf(firstFilter);
-            var where = new CodeInstruction(firstFilter.opcode, firstFilter.operand);
-            ReplaceCall(firstFilter, OpCodes.Ldarg_0);
-            instructions.Insert(filterIndex + 1, Call(nameof(IncludeMoreStatuses)));
-            instructions.Insert(filterIndex + 2, where);
-
-            CodeInstruction materialize = instructions.Single(instruction =>
-                IsQuestLinq(instruction, nameof(Enumerable.ToList)));
-
-            int index = instructions.IndexOf(materialize) + 1;
-            instructions.Insert(index, new CodeInstruction(OpCodes.Ldarg_0));
-            instructions.Insert(index + 1, Call(nameof(ApplyFilters)));
-            return instructions;
-        }
-
-        private static bool IsQuestLinq(CodeInstruction instruction, string methodName) =>
-            instruction.operand is MethodInfo method && method.DeclaringType == typeof(Enumerable) &&
-            method.Name == methodName && method.IsGenericMethod && method.GetGenericArguments()[0] == typeof(Quest);
-
-        private static Func<Quest, bool> IncludeMoreStatuses(Func<Quest, bool> standard, TasksPanel panel) =>
-            Views.TryGetValue(panel, out var view) ? quest => view.Includes(quest, standard) : standard;
-
-        private static List<Quest> ApplyFilters(List<Quest> quests, TasksPanel panel) =>
-            Views.TryGetValue(panel, out var view) ? view.Filter(quests) : quests;
-
-        private static IEnumerable<CodeInstruction> BindRow(IEnumerable<CodeInstruction> input)
-        {
-            var instructions = input.ToList();
-            var conditions = instructions.Single(code => code.operand is MethodInfo method && method.Name == "get_NecessaryConditions");
-            int index = instructions.IndexOf(conditions);
-            if (instructions[index + 1].operand is not MethodInfo any || any.DeclaringType != typeof(Enumerable) ||
-                any.Name != nameof(Enumerable.Any))
-                throw new InvalidOperationException("The native quest row condition check has changed.");
-
-            ReplaceCall(conditions, OpCodes.Ldarg_0);
-            instructions[index + 1].operand = AccessTools.DeclaredMethod(typeof(Plugin), nameof(HasRowConditions));
-            InsertRowCall(instructions, method => method.DeclaringType == typeof(QuestProgressView) &&
-                method.Name == nameof(QuestProgressView.Show), nameof(ShowRowProgress));
-            InsertRowCall(instructions, method => method.Name == "get_QuestStatus", nameof(RowDisplayStatus));
-            return instructions;
-        }
-
-        private static IEnumerable<CodeInstruction> BindDetails(IEnumerable<CodeInstruction> input)
-        {
-            var instructions = input.ToList();
-            InsertRowCall(instructions, method => method.DeclaringType == typeof(NotesTaskDescriptionShort) &&
-                method.Name == nameof(NotesTaskDescriptionShort.Show), nameof(ShowRowDetails));
-            return instructions;
-        }
-
-        private static void InsertRowCall(List<CodeInstruction> instructions, Func<MethodInfo, bool> matches, string replacement)
-        {
-            var call = instructions.Single(code => code.operand is MethodInfo method && matches(method));
-            ReplaceCall(call, OpCodes.Ldarg_0);
-            instructions.Insert(instructions.IndexOf(call) + 1, Call(replacement));
-        }
-
-        private static CodeInstruction Call(string method) =>
-            new CodeInstruction(OpCodes.Call, AccessTools.DeclaredMethod(typeof(Plugin), method));
-
-        private static void ReplaceCall(CodeInstruction instruction, OpCode opcode)
-        {
-            instruction.opcode = opcode;
-            instruction.operand = null;
-        }
-
-        private static bool UsesPreview(NotesTask row, Quest quest) =>
-            QuestText.UsesPreview(quest.QuestStatus) && row.TryGetComponent<CompactQuestRow>(out _);
-
-        private static bool HasRowConditions(Quest quest, NotesTask row) =>
-            UsesPreview(row, quest) || quest.NecessaryConditions.Any();
-
-        private static EQuestStatus RowDisplayStatus(Quest quest, NotesTask row) =>
-            UsesPreview(row, quest) ? EQuestStatus.Started : quest.QuestStatus;
-
-        private static void ShowRowProgress(QuestProgressView progress, Quest quest, NotesTask row)
-        {
-            if (!UsesPreview(row, quest))
-            {
-                progress.Show(quest);
-                return;
-            }
-            bool completed = quest.QuestStatus == EQuestStatus.Success;
-            progress._progress.fillAmount = completed ? 1f : 0f;
-            progress._percentages.text = completed ? "100" : "–";
-        }
-
-        private static void ShowRowDetails(NotesTaskDescriptionShort details, Quest quest, InventoryController inventory,
-            QuestController controller, IClientSession session, NotesTask row)
-        {
-            var panel = row.GetComponentInParent<TasksPanel>();
-            if (panel != null && Views.TryGetValue(panel, out var view) && row.TryGetComponent<CompactQuestRow>(out _))
-            {
-                var actions = details.GetComponent<QuestCardActions>() ?? details.gameObject.AddComponent<QuestCardActions>();
-                actions.Bind(view, row, quest, controller);
-            }
-            if (UsesPreview(row, quest))
-            {
-                var preview = details.GetComponent<QuestPreview>() ?? details.gameObject.AddComponent<QuestPreview>();
-                preview.Show(details, row, quest);
-                return;
-            }
-            details.GetComponent<QuestPreview>()?.Restore();
-            details.Show(quest, inventory, controller, session);
-        }
-
-        private static void BindObjective(QuestObjectiveView __instance, Quest __0, Condition __1)
-        {
-            var actions = __instance.GetComponentInParent<QuestCardActions>();
-            if (actions != null)
-                actions.BindObjective(__instance, __0, __1);
-        }
-
-        private static void RefreshObjective(QuestObjectiveView __instance)
-        {
-            var actions = __instance.GetComponentInParent<QuestCardActions>();
-            if (actions != null)
-                actions.RefreshObjective(__instance);
-        }
-
-        private static void SelectRow(NotesTask __instance)
-        {
-            if (__instance.TryGetComponent<CompactQuestRow>(out var row))
-                row.SetSelected(true);
-        }
-
-        private static void DeselectRow(NotesTask __instance)
-        {
-            if (__instance.TryGetComponent<CompactQuestRow>(out var row))
-                row.SetSelected(false);
-        }
-
-        private static void UpdateRow(NotesTask __instance, Quest __0)
-        {
-            if (__instance.TryGetComponent<CompactQuestRow>(out var row))
-            {
-                var panel = __instance.GetComponentInParent<TasksPanel>(true);
-                var markers = panel != null && Views.TryGetValue(panel, out var view) ? view.Markers : null;
-                row.Refresh(__0, markers);
-            }
-        }
-
-        private static void CleanFailedRow(NotesTask __instance, Exception? __exception)
-        {
-            if (__exception == null || __instance == null || !__instance.TryGetComponent<CompactQuestRow>(out _))
-                return;
-
-            __instance.gameObject.SetActive(false);
-            UnityEngine.Object.Destroy(__instance.gameObject);
-        }
-
-        internal static void Report(Exception error) => instance?.Logger.LogWarning(error);
-        internal static void ReportOpened() => instance?.Logger.LogInfo("Opened the compact quest interface.");
+        Log.LogInfo("Ready for the SPT 5.0 task list.");
     }
+
+    private ConfigEntry<bool> Bind(string section, string category, string key, bool defaultValue, string caption) =>
+        Config.Bind(section, key, defaultValue, ModLocale.Describe(category, caption, caption + "_help"));
+
+    private void DrawGraphRefresh(ConfigEntryBase entry)
+    {
+        ModLocale.Refresh();
+        bool enabled = GUI.enabled;
+        bool clicked;
+        GUILayout.BeginVertical();
+        try
+        {
+            GUI.enabled = enabled && !questRelations.IsLoading;
+            clicked = GUILayout.Button(ModLocale.Get("graph_refresh_button"));
+            GUI.enabled = enabled;
+            GUILayout.Label(questRelations.Status);
+        }
+        finally
+        {
+            GUI.enabled = enabled;
+            GUILayout.EndVertical();
+        }
+        if (clicked)
+            questRelations.Refresh();
+    }
+
+    private static void BeginShow(TasksPanel __instance, ref QuestPredicate questsAdditionalFilter,
+        out Opening __state)
+    {
+        var plugin = instance;
+        __state = new Opening(plugin.opening);
+        plugin.opening = null;
+        var previous = plugin.current;
+
+        try
+        {
+            // The optimization may reopen the panel with the predicate it captured from our prefix.
+            bool sameOpening = previous != null && previous.Owns(__instance, questsAdditionalFilter);
+            if (!plugin.enabledOnOpen.Value || __instance._isInRaid)
+            {
+                if (sameOpening)
+                    questsAdditionalFilter = previous!.OriginalFilter;
+                plugin.Close();
+                return;
+            }
+
+            if (!sameOpening)
+            {
+                plugin.Close();
+                ModLocale.Refresh();
+                var screen = plugin.sideQuestScreen;
+                bool side = screen != null && screen._tasksPanel == __instance;
+                plugin.current = new QuestPanel(__instance, questsAdditionalFilter,
+                    plugin.hideLocked.Value, plugin.hideCompleted.Value, plugin.RequestRefresh, side ? screen : null,
+                    plugin.questRelations, plugin.showCollector.Value, plugin.showUnlocks.Value,
+                    plugin.questLocations, plugin.showInPersonOffers.Value);
+            }
+
+            var view = plugin.current!;
+            view.ResetRows();
+            __state.View = view;
+            plugin.opening = view;
+            questsAdditionalFilter = view.Filter;
+        }
+        catch (Exception error)
+        {
+            plugin.Close();
+            Report(error);
+        }
+    }
+
+    private static void FinishShow(Opening? __state)
+    {
+        var view = __state?.View;
+        if (view == null || instance.current != view)
+            return;
+
+        try
+        {
+            view.ShowControls();
+        }
+        catch (Exception error)
+        {
+            // If the controls cannot be mounted, immediately remove the extra filters.
+            view.ClearFilters();
+            instance.Log.LogWarning($"Quest list controls could not be mounted: {error}");
+            instance.refreshPending = true;
+            view.DisableControls();
+        }
+    }
+
+    private static void RestoreOpening(Opening? __state) => instance.opening = __state?.Previous;
+
+    private sealed class Opening(QuestPanel? previous)
+    {
+        internal QuestPanel? Previous { get; } = previous;
+        internal QuestPanel? View { get; set; }
+    }
+
+    private static void SelectSideQuests(TasksScreen __instance) => instance.sideQuestScreen = __instance;
+
+    private static void LeaveSideQuests(TasksScreen __instance)
+    {
+        if (instance.sideQuestScreen == __instance)
+            instance.sideQuestScreen = null;
+    }
+
+    private static void IncludeOffer(Quest __0, ref bool __result)
+    {
+        if (!__result && instance.opening?.CanListOffer(__0) == true)
+            __result = true;
+    }
+
+    private static bool BindOfferRow(NotesTask __instance, Quest __0, IEftSession __1, InventoryController __2,
+        QuestController __3, NotesTaskDescriptionShort __4, FavoriteQuestManager __5)
+    {
+        var view = instance.current;
+        if (view == null || __0 == null || __0.QuestStatus != EQuestStatus.AvailableForStart ||
+            !view.IsSideQuests || __instance.transform.parent != view.Panel._notesTaskContent ||
+            !CompactRow.IsCompact(__instance))
+            return true;
+
+        OfferRow.Bind(view, __instance, __0, __1, __2, __3, __4, __5);
+        return false;
+    }
+
+    private static void FitBoundRow(NotesTask __instance, Quest __0)
+    {
+        instance.current?.FitRow(__instance, __0);
+    }
+
+    private static void ColorRowSelection(NotesTask __instance, bool __0) =>
+        instance.current?.SelectRow(__instance, __0);
+
+    private static void BindObjective(QuestObjectiveView __instance) => instance.current?.ObserveObjective(__instance);
+
+    private static void ColorSearchMatches(RichTextMarkWrapper __instance)
+    {
+        var view = instance.current;
+        var label = __instance._label;
+        if (view == null || label == null || !view.ContainsLabel(label.transform))
+            return;
+        string text = label.text;
+        if (!string.IsNullOrEmpty(text) && text.Contains("<mark", StringComparison.OrdinalIgnoreCase))
+            label.text = SearchMark.Replace(text, "<mark=#23505ED9>");
+    }
+
+    private void RequestRefresh()
+    {
+        if (current == null)
+            return;
+        hideLocked.Value = current.HideLocked;
+        hideCompleted.Value = current.HideCompleted;
+        refreshPending = true;
+    }
+
+    internal static void Tick()
+    {
+        ModLocale.Tick();
+        var plugin = instance;
+        TraderContact.Poll();
+        QuestCardActions.PollOperation(plugin.current);
+        var panel = plugin.current;
+        if (panel == null)
+            return;
+
+        try
+        {
+            if (!panel.IsVisible)
+                plugin.Close();
+            else if (plugin.refreshPending)
+            {
+                plugin.refreshPending = false;
+                panel.Panel.Show(panel.Filter);
+                panel.ResetScroll();
+            }
+            if (plugin.current == panel)
+            {
+                panel.TickCard();
+                panel.UpdateHandoverMarkers();
+                panel.UpdateQuestMarkers();
+            }
+        }
+        catch (Exception error)
+        {
+            plugin.Close();
+            Report(error);
+        }
+    }
+
+    private void Close()
+    {
+        refreshPending = false;
+        var previous = current;
+        current = null;
+        previous?.Dispose();
+    }
+
+    internal static void Report(Exception error) => instance.Log.LogWarning(error);
+}
+
+public sealed class QuestPanelDriver(IntPtr pointer) : MonoBehaviour(pointer)
+{
+    private void LateUpdate() => Plugin.Tick();
 }

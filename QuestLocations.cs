@@ -1,57 +1,114 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using BepInEx.Bootstrap;
+using System.Text.Json;
 using EFT.Quests;
-using Newtonsoft.Json.Linq;
 
-namespace QuestScreenUI
+namespace QuestScreenUI;
+
+internal sealed class QuestLocations
 {
-    internal sealed class QuestLocations
+    private readonly Dictionary<string, string[]> overrides = new(StringComparer.Ordinal);
+
+    internal QuestLocations(string path)
     {
-        internal const string TaskListLocationsId = "com.passass.tasklistlocations";
-        private readonly Dictionary<string, string[]> mappedLocations = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        if (!File.Exists(path))
+            return;
 
-        internal QuestLocations()
+        try
         {
-            if (!Chainloader.PluginInfos.TryGetValue(TaskListLocationsId, out var plugin) ||
-                plugin.Instance == null || Path.GetDirectoryName(plugin.Location) is not { Length: > 0 } folder)
-                return;
-
-            string path = Path.Combine(folder, "quests.json");
-            try
+            using var file = File.OpenRead(path);
+            using var json = JsonDocument.Parse(file, new JsonDocumentOptions
             {
-                var locations = JObject.Parse(File.ReadAllText(path));
-                foreach (var entry in locations.Properties())
-                {
-                    // Exclusions and generic locations do not describe a list of matching maps.
-                    if (entry.Value is not JObject quest ||
-                        quest["type"] is not JValue { Value: "locations" } || quest["locations"] is not JArray maps)
-                        continue;
+                AllowTrailingCommas = true,
+                CommentHandling = JsonCommentHandling.Skip
+            });
+            if (json.RootElement.ValueKind != JsonValueKind.Object)
+                throw new JsonException("Expected a list of map IDs for each quest ID.");
 
-                    var ids = maps.OfType<JValue>().Select(map => map.Value).OfType<string>()
-                        .Where(id => !string.IsNullOrWhiteSpace(id) && id != "any")
-                        .Distinct(StringComparer.Ordinal).ToArray();
-                    if (ids.Length != 0)
-                        mappedLocations[entry.Name] = ids;
-                }
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException)
+            foreach (var quest in json.RootElement.EnumerateObject())
             {
-                mappedLocations.Clear();
-                Plugin.Report(new InvalidOperationException($"Could not read Task List Locations data from {path}.", error));
+                var ids = QuestRelations.ReadIds(quest.Value).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                if (ids.Length != 0)
+                    overrides[quest.Name] = ids;
             }
         }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            Plugin.Report(new InvalidOperationException($"Could not read quest location overrides from {path}.", error));
+        }
+    }
 
-        internal IEnumerable<string> ForQuest(Quest quest) =>
-            mappedLocations.TryGetValue(quest.Id, out var maps) ? maps : new[] { NativeLocation(quest) };
+    internal IEnumerable<string> MapIds(QuestTemplate template)
+    {
+        if (overrides.TryGetValue(template.Id, out var replacement))
+            return replacement;
 
-        internal bool Matches(Quest quest, string location) =>
-            mappedLocations.TryGetValue(quest.Id, out var maps)
-                ? Array.IndexOf(maps, location) >= 0 : NativeLocation(quest) == location;
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Add(template.LocationId);
+        if (template.Conditions != null &&
+            template.Conditions.TryGetValue(EQuestStatus.AvailableForFinish, out var objectives) &&
+            objectives?.NecessaryConditions is { } necessary)
+        {
+            foreach (var objective in necessary)
+            {
+                var counter = objective?.TryCast<ConditionCounterCreator>();
+                if ((counter?._templateConditions?.Conditions ?? counter?.Conditions)?.NecessaryConditions is { } rules)
+                {
+                    // Rules in a single counter must all be met. Its map lists are intersected.
+                    HashSet<string>? allowed = null;
+                    foreach (var rule in rules)
+                    {
+                        var maps = ReadCondition(rule);
+                        if (maps == null)
+                            continue;
+                        if (allowed == null)
+                            allowed = maps;
+                        else
+                            allowed.IntersectWith(maps);
+                    }
+                    if (allowed != null)
+                        ids.UnionWith(allowed);
+                }
+                else if (ReadCondition(objective) is { } maps)
+                    ids.UnionWith(maps);
+            }
+        }
+        return ids;
 
-        private static string NativeLocation(Quest quest) =>
-            string.IsNullOrEmpty(quest.Template.LocationId) ? "any" : quest.Template.LocationId;
+        void Add(string? id)
+        {
+            if (!string.IsNullOrWhiteSpace(id) && !id.Equals("any", StringComparison.OrdinalIgnoreCase))
+                ids.Add(id);
+        }
+    }
+
+    private static HashSet<string>? ReadCondition(Condition? condition)
+    {
+        var targets = condition?.TryCast<ConditionLocation>()?.target;
+        if (targets == null)
+            return null;
+
+        var maps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string id in targets)
+        {
+            if (string.Equals(id, "any", StringComparison.OrdinalIgnoreCase))
+                return null;
+            if (!string.IsNullOrWhiteSpace(id))
+                maps.Add(id);
+        }
+        return maps.Count > 0 ? maps : null;
+    }
+
+    internal static string CountLabel(int count)
+    {
+        string key = "location_count_other";
+        if (ModLocale.Language.Split('-')[0] == "ru" && count % 100 is not (>= 11 and <= 14))
+        {
+            key = (count % 10) switch
+            {
+                1 => "location_count_one",
+                >= 2 and <= 4 => "location_count_few",
+                _ => key
+            };
+        }
+        return ModLocale.Get(key).Replace("{0}", count.ToString());
     }
 }

@@ -1,8 +1,5 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Comfort.Common;
+using Diz.LanguageExtensions;
 using EFT;
 using EFT.InventoryLogic;
 using EFT.Quests;
@@ -10,367 +7,353 @@ using EFT.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using NativeTask = Il2CppSystem.Threading.Tasks.Task;
+using Object = UnityEngine.Object;
 
-namespace QuestScreenUI
+namespace QuestScreenUI;
+
+internal sealed class QuestCardActions : IDisposable
 {
-    internal sealed class QuestCardActions : MonoBehaviour
+    private const float LineHeight = 34;
+    private static readonly Color ButtonColor = new(.18f, .30f, .36f);
+    private static Operation? pending;
+
+    private readonly QuestPanel owner;
+    private readonly NotesTask row;
+    private readonly NotesTaskDescriptionShort description;
+    private readonly Quest quest;
+    private readonly QuestController controller;
+    private readonly InventoryController inventory;
+    private readonly Dictionary<string, Objective> objectives = new(StringComparer.Ordinal);
+    private readonly List<Button> buttons = [];
+    private RectTransform? panel;
+    private bool dirty = true;
+    private bool errorVisible;
+    private bool previousBusy;
+    private EQuestStatus previousStatus;
+
+    public QuestCardActions(QuestPanel owner, NotesTask row, NotesTaskDescriptionShort description, Quest quest)
     {
-        private const float ActionHeight = 32;
-        private static readonly HashSet<QuestController> InFlight = new HashSet<QuestController>();
+        this.owner = owner;
+        this.row = row;
+        this.description = description;
+        this.quest = quest;
+        controller = owner.Panel._questController;
+        inventory = owner.Panel._inventoryController;
+        foreach (var objective in description.GetComponentsInChildren<QuestObjectiveView>(true))
+            Observe(objective);
+    }
 
-        private readonly Dictionary<MongoID, HandoverAction> handoverButtons = new Dictionary<MongoID, HandoverAction>();
-        private QuestScreenView owner = null!;
-        private NotesTask row = null!;
-        private CompactQuestRow? compactRow;
-        private Quest quest = null!;
-        private QuestController controller = null!;
-        private RectTransform? actions;
-        private RectTransform? actionsBackground;
-        private GameObject? questActionLine;
-        private Button? questAction;
-        private TMP_Text? questActionLabel;
-        private TMP_Text? errorLabel;
-        private EQuestStatus shownStatus;
-        private bool busy;
+    public bool IsAttached => row != null && description != null &&
+        description.gameObject.activeInHierarchy && description.transform.parent == row.transform &&
+        row._quest?.Pointer == quest.Pointer;
 
-        internal void Bind(QuestScreenView owner, NotesTask row, Quest quest, QuestController controller)
+    public void Observe(QuestObjectiveView view)
+    {
+        if (view == null || view._quest?.Pointer != quest.Pointer ||
+            !view.transform.IsChildOf(description.transform) || view.Condition is not { } condition ||
+            (condition.TryCast<ConditionHandoverItem>() == null && condition.TryCast<ConditionWeaponAssembly>() == null))
+            return;
+
+        string id = condition.id.ToString();
+        if (!objectives.TryGetValue(id, out var binding) || binding.View.Pointer != view.Pointer)
         {
-            Clear();
-            this.owner = owner;
-            owner.CancelRestore();
-            this.row = row;
-            compactRow = row.GetComponent<CompactQuestRow>();
-            this.quest = quest;
-            this.controller = controller;
-            shownStatus = quest.QuestStatus;
-            busy = InFlight.Contains(controller);
-            UpdateQuestAction();
+            binding?.Restore(quest);
+            objectives[id] = new Objective(view, condition);
+        }
+        dirty = true;
+    }
+
+    public void Tick()
+    {
+        var status = quest.QuestStatus;
+        bool busy = pending != null;
+        if (dirty || status != previousStatus)
+        {
+            dirty = false;
+            previousStatus = status;
+            Build();
+        }
+        else if (busy != previousBusy)
+        {
+            foreach (var button in buttons)
+                button.interactable = !busy;
+        }
+        previousBusy = busy;
+    }
+
+    private void Build()
+    {
+        ClearControls();
+        bool showActions = CanUseTrader(controller, quest);
+        var status = quest.QuestStatus;
+        if (showActions && (status == EQuestStatus.AvailableForStart ||
+            status == EQuestStatus.AvailableForFinish && !QuestController.IsAwaitingInstantFinish(quest)))
+        {
+            string key = status == EQuestStatus.AvailableForStart ? "action_accept" : "action_complete";
+            AddLine(key, null, () => ChangeStatus(status));
         }
 
-        internal void BindObjective(QuestObjectiveView objective, Quest boundQuest, Condition condition)
+        foreach (var objective in objectives.Values)
         {
-            if (!ReferenceEquals(quest, boundQuest))
-                return;
-            SuppressOriginalButton(objective);
-            if (!CanUseTrader(controller, quest) || quest.QuestStatus != EQuestStatus.Started ||
-                condition is not (ConditionHandoverItem or ConditionWeaponAssembly) || quest.IsConditionDone(condition))
-                return;
-
-            if (handoverButtons.TryGetValue(condition.id, out var binding))
+            if (showActions && status == EQuestStatus.Started && CanHandover(objective))
             {
-                binding.Objective = objective;
-                binding.Condition = condition;
+                AddLine("action_handover", objective.View._description?.text, () => Handover(objective));
+                objective.HideNative();
             }
             else
+                objective.Restore(quest);
+        }
+
+        if (errorVisible)
+            AddLine(null, ModLocale.Get("action_failed"), null);
+        if (panel != null)
+            LayoutRebuilder.MarkLayoutForRebuild(row.RectTransform);
+    }
+
+    internal static bool CanUseTrader(QuestController controller, Quest quest)
+    {
+        if (controller == null || controller.FromServer || quest == null || !quest.IsVisible ||
+            quest.Template is not { } template || template.IsMainQuest || template.ServerOnly || template.DialogId.HasValue)
+            return false;
+
+        string traderId = template.TraderId;
+        if (string.IsNullOrEmpty(traderId) || TraderOrder.RequiresMeeting(traderId) ||
+            !controller.Profile.TryGetTraderInfo(traderId, out var trader) || !trader.Unlocked || trader.Disabled ||
+            !controller.Quests.CanAcceptanceOrFinishing(template))
+            return false;
+
+        return !Singleton<GlobalConfiguration>.Instantiated ||
+            !Singleton<GlobalConfiguration>.Instance.TradersSettings.TryGetValue(traderId, out var settings) ||
+            !settings.AvailableInRaid;
+    }
+
+    private bool CanHandover(Objective binding) =>
+        binding.Matches(quest) && binding.View.isActiveAndEnabled &&
+        !quest.IsConditionDone(binding.Condition) && binding.Condition.TryCast<ConditionItem>() is { } condition &&
+        controller.CanHandoverItems(quest, condition, partialHandover: true);
+
+    private bool CanStart() =>
+        pending == null && owner.Owns(this) && IsAttached && !owner.Panel._isInRaid &&
+        controller != null && owner.Panel._questController?.Pointer == controller.Pointer &&
+        CanUseTrader(controller, quest) && controller.Quests.Contains(quest);
+
+    private void ChangeStatus(EQuestStatus expected)
+    {
+        if (!CanStart() || quest.QuestStatus != expected ||
+            expected == EQuestStatus.AvailableForFinish && QuestController.IsAwaitingInstantFinish(quest))
+            return;
+
+        Run(() =>
+        {
+            if (expected == EQuestStatus.AvailableForStart)
             {
-                handoverButtons.Add(condition.id, new HandoverAction { Objective = objective, Condition = condition });
-            }
-            RefreshObjective(objective);
-        }
-
-        internal void RefreshObjective(QuestObjectiveView objective)
-        {
-            if (quest == null)
-                return;
-            SuppressOriginalButton(objective);
-            var binding = handoverButtons.Values.FirstOrDefault(action => ReferenceEquals(action.Objective, objective));
-            if (binding != null)
-                UpdateHandover(binding);
-        }
-
-        private void UpdateHandover(HandoverAction action)
-        {
-            var objective = action.Objective;
-            bool available = objective != null && objective.isActiveAndEnabled && CanHandover(action.Condition);
-            if (action.Line == null)
-            {
-                if (objective == null || !available)
-                    return;
-                action.Line = AddLine("Quest handover", objective._description.text);
-                action.Button = AddButton(action.Line, "action_handover", () => _ = Handover(action), out _);
-            }
-
-            action.Line.gameObject.SetActive(available);
-            action.Button.interactable = available && !InFlight.Contains(controller);
-            UpdateActionsVisibility();
-        }
-
-        private static void SuppressOriginalButton(QuestObjectiveView objective)
-        {
-            if (objective._handoverButton != null && objective._handoverButton.gameObject.activeSelf)
-                objective._handoverButton.gameObject.SetActive(false);
-        }
-
-        private bool CanHandover(Condition condition)
-        {
-            if (quest.QuestStatus != EQuestStatus.Started || !CanUseTrader(controller, quest) ||
-                !quest.ProgressCheckers.ContainsKey(condition) || quest.IsConditionDone(condition))
-                return false;
-
-            if (condition is ConditionWeaponAssembly weapon)
-            {
-                var inventory = controller.Profile.Inventory;
-                var items = inventory.GetPlayerItems(EPlayerItems.NonQuestItemsExceptHideoutStashes);
-                return Inventory.GetWeaponAssembly(items, weapon, true).Count >= weapon.value;
-            }
-            return condition is ConditionHandoverItem &&
-                controller.CanHandoverItems(quest.Id, condition.id, partialHandover: true);
-        }
-
-        private static bool CanUseTrader(QuestController controller, Quest quest)
-        {
-            if (TasksPanel.InRaid() || controller.FromServer || quest.Template == null || !quest.IsVisible)
-                return false;
-
-            string id = quest.Template.TraderId;
-            if (string.IsNullOrEmpty(id) || TraderOrder.RequiresMeeting(id) ||
-                !controller.Profile.TryGetTraderInfo(id, out var trader) || !trader.Unlocked)
-                return false;
-
-            return !Singleton<GlobalConfiguration>.Instantiated ||
-                !Singleton<GlobalConfiguration>.Instance.TradersSettings.TryGetValue(id, out var settings) ||
-                !settings.AvailableInRaid;
-        }
-
-        private void UpdateQuestAction()
-        {
-            string? label = shownStatus switch
-            {
-                EQuestStatus.AvailableForStart => "action_accept",
-                EQuestStatus.AvailableForFinish => "action_complete",
-                _ => null
-            };
-            if (label == null || !CanUseTrader(controller, quest))
-            {
-                if (questActionLine != null)
-                {
-                    questActionLine.SetActive(false);
-                    UpdateActionsVisibility();
-                }
-                return;
+                // QuestView prepares the acceptance result, then commits it through the inventory controller.
+                var task = controller.AcceptQuest(quest, simulate: true);
+                return new Operation(this, task, () => task.Result.Failed, () => false, false,
+                    () => ExecuteAccept(task.Result));
             }
 
-            if (questAction == null)
-            {
-                var line = AddLine("Quest action", null);
-                questActionLine = line.gameObject;
-                questAction = AddButton(line, label, () => _ = ChangeStatus(), out questActionLabel);
-                // The panel background must render before every action row.
-                line.SetSiblingIndex(actionsBackground!.GetSiblingIndex() + 1);
-            }
-            questActionLine!.SetActive(true);
-            questActionLabel!.text = QuestLocale.Get(label);
-            questAction.interactable = !busy;
-            UpdateActionsVisibility();
+            var finish = controller.TryFinishQuestAsync(quest);
+            return new Operation(this, finish, () => finish.Result.Failed, () => quest.QuestStatus != expected, true);
+        });
+    }
+
+    private Operation ExecuteAccept(OperationResult<QuestAcceptResult> accepted)
+    {
+        var task = inventory.TryRunNetworkTransaction(accepted);
+        return new Operation(this, task, () => task.Result.Failed,
+            () => quest.QuestStatus != EQuestStatus.AvailableForStart, false);
+    }
+
+    private void Handover(Objective binding)
+    {
+        if (!CanStart() || quest.QuestStatus != EQuestStatus.Started || !CanHandover(binding) || binding.View._performingAction)
+        {
+            dirty = true;
+            return;
         }
 
-        private Task ChangeStatus()
+        Run(() =>
         {
-            var selected = quest;
-            var questController = controller;
-            EQuestStatus state = selected.QuestStatus;
-            if (!CanUseTrader(questController, selected) || state != shownStatus ||
-                state is not (EQuestStatus.AvailableForStart or EQuestStatus.AvailableForFinish))
-                return Task.CompletedTask;
+            double value = binding.View.ConditionProgressChecker?.CurrentValue ?? 0;
+            var task = binding.View.QuestHandover(quest);
+            return new Operation(this, task, null, () =>
+                quest.QuestStatus != EQuestStatus.Started || quest.IsConditionDone(binding.Condition) ||
+                (quest.ProgressCheckers.TryGetValue(binding.Condition, out var checker) && checker.CurrentValue != value),
+                false);
+        });
+    }
 
-            return Run(async () =>
-            {
-                bool failed;
-                if (state == EQuestStatus.AvailableForStart)
-                    failed = (await questController.AcceptQuest(selected, runNetworkTransaction: true)).Failed;
-                else
-                {
-                    failed = (await questController.FinishQuest(selected, runNetworkTransaction: true)).Failed;
-                }
-                if (failed)
-                    ShowError(selected);
-                else if (state == EQuestStatus.AvailableForFinish)
-                {
-                    try { ShowSuccessMessage(selected); }
-                    catch (Exception error) { Plugin.Report(error); }
-                }
-                return !failed;
-            });
+    private void Run(Func<Operation> start)
+    {
+        try
+        {
+            errorVisible = false;
+            foreach (var button in buttons)
+                button.interactable = false;
+            pending = start();
+            dirty = true;
         }
-
-        private Task Handover(HandoverAction action)
+        catch (Exception error)
         {
-            var selected = quest;
-            var objective = action.Objective;
-            var condition = action.Condition;
-            if (!handoverButtons.TryGetValue(condition.id, out var binding) || !ReferenceEquals(binding, action))
-                return Task.CompletedTask;
-            if (objective == null || !objective.isActiveAndEnabled || !CanHandover(condition))
-            {
-                UpdateHandover(action);
-                return Task.CompletedTask;
-            }
-
-            return Run(async () =>
-            {
-                var checker = selected.ProgressCheckers[condition];
-                double previous = checker.CurrentValue;
-                await objective.QuestHandover(selected);
-                return selected.QuestStatus != EQuestStatus.Started || checker.CurrentValue != previous ||
-                    selected.IsConditionDone(condition);
-            });
-        }
-
-        private async Task Run(Func<Task<bool>> operation)
-        {
-            var selected = quest;
-            var questController = controller;
-            var screen = owner;
-            if (!isActiveAndEnabled || !questController.Quests.Any(current => ReferenceEquals(current, selected)) ||
-                !InFlight.Add(questController))
-                return;
-
-            if (errorLabel != null)
-            {
-                errorLabel.transform.parent.gameObject.SetActive(false);
-                UpdateActionsVisibility();
-            }
-            bool changed = false;
-            try
-            {
-                changed = await operation();
-            }
-            catch (Exception error)
-            {
-                Plugin.Report(error);
-                ShowError(selected);
-            }
-            finally
-            {
-                InFlight.Remove(questController);
-            }
-            if (changed)
-            {
-                bool keepOpen = this != null && isActiveAndEnabled && ReferenceEquals(quest, selected) &&
-                    selected.QuestStatus != EQuestStatus.Success;
-                screen.RefreshAfterAction(keepOpen ? selected.Id : null);
-            }
-        }
-
-        private static void ShowSuccessMessage(Quest selected)
-        {
-            if (!string.IsNullOrWhiteSpace(selected.Template.SuccessMessageText) &&
-                Singleton<GlobalConfiguration>.Instantiated &&
-                Singleton<GlobalConfiguration>.Instance.TradersSettings.TryGetValue(selected.Template.TraderId, out var trader))
-                ItemUiContext.Instance?.ShowDelayTypeWindow(selected.Template.Name, selected.Template.SuccessMessageText,
-                    trader.AvatarURL, 0);
-        }
-
-        private void ShowError(Quest selected)
-        {
-            if (this == null || !isActiveAndEnabled || !ReferenceEquals(selected, quest))
-                return;
-            if (errorLabel == null)
-            {
-                var line = AddLine("Quest action error", null);
-                errorLabel = QuestUi.Label(line, row._taskLabel.font, "", 15, TextAlignmentOptions.MidlineLeft, 10);
-                errorLabel.color = new Color(0.97f, 0.61f, 0.52f);
-            }
-            errorLabel.text = QuestLocale.Get("action_failed");
-            errorLabel.transform.parent.gameObject.SetActive(true);
-            UpdateActionsVisibility();
-        }
-
-        private void UpdateActionsVisibility()
-        {
-            if (actions != null)
-                actions.gameObject.SetActive(actions.Cast<Transform>().Any(line =>
-                    line != actionsBackground && line.gameObject.activeSelf));
-        }
-
-        private RectTransform AddLine(string name, string? caption)
-        {
-            if (actions == null)
-            {
-                actions = QuestUi.Rect(row.RectTransform, "Quest card actions");
-                actions.SetSiblingIndex(transform.GetSiblingIndex());
-                var layout = actions.gameObject.AddComponent<VerticalLayoutGroup>();
-                layout.padding = new RectOffset(8, 8, 4, 4);
-                layout.spacing = 3;
-                layout.childControlHeight = true;
-                layout.childForceExpandHeight = false;
-                layout.childControlWidth = true;
-                layout.childForceExpandWidth = true;
-                actionsBackground = QuestUi.Rect(actions, "Quest actions background");
-                QuestUi.IgnoreLayout(actionsBackground);
-                QuestUi.Fill(actionsBackground);
-                QuestUi.Background(actionsBackground, QuestUi.Panel);
-            }
-            var line = QuestUi.Rect(actions, name);
-            var size = line.gameObject.AddComponent<LayoutElement>();
-            size.minHeight = ActionHeight;
-            size.preferredHeight = ActionHeight;
-            if (!string.IsNullOrWhiteSpace(caption))
-            {
-                var label = QuestUi.Label(line, row._taskLabel.font, caption!, 15, TextAlignmentOptions.MidlineLeft, 4);
-                label.rectTransform.offsetMax = new Vector2(-151, 0);
-            }
-            return line;
-        }
-
-        private Button AddButton(RectTransform line, string text, Action click, out TMP_Text label)
-        {
-            var rect = QuestUi.Rect(line, "Quest action button");
-            QuestUi.Box(rect, Vector2.right, Vector2.one, new Vector2(-142, 1), new Vector2(0, -1));
-            QuestFilterSkin.Surface(rect, QuestFilterSkin.ActiveFill, true, out var border);
-            var button = rect.gameObject.AddComponent<Button>();
-            QuestFilterSkin.ConfigureInteraction(button, border);
-            button.onClick.AddListener(() => click());
-            label = QuestUi.Label(rect, row._taskLabel.font, QuestLocale.Get(text), 17);
-            return button;
-        }
-
-        private void LateUpdate()
-        {
-            if (quest == null)
-                return;
-            if (row != null && transform.parent == row.transform)
-            {
-                var description = (RectTransform)transform;
-                compactRow?.AlignHeader(description);
-                if (actionsBackground != null)
-                    QuestUi.MatchHorizontalEdges(actionsBackground, description);
-            }
-            bool isBusy = InFlight.Contains(controller);
-            if (shownStatus == quest.QuestStatus && busy == isBusy)
-                return;
-
-            shownStatus = quest.QuestStatus;
-            busy = isBusy;
-            UpdateQuestAction();
-            foreach (var action in handoverButtons.Values)
-                UpdateHandover(action);
-        }
-
-        private void Clear()
-        {
-            if (actions != null)
-            {
-                actions.gameObject.SetActive(false);
-                Destroy(actions.gameObject);
-            }
-            actions = null;
-            actionsBackground = null;
-            questActionLine = null;
-            questAction = null;
-            questActionLabel = null;
-            errorLabel = null;
-            handoverButtons.Clear();
-        }
-
-        private void OnDisable() => Clear();
-
-        private sealed class HandoverAction
-        {
-            internal QuestObjectiveView Objective = null!;
-            internal Condition Condition = null!;
-            internal RectTransform? Line;
-            internal Button Button = null!;
+            ReportFailure(error);
         }
     }
+
+    internal static void PollOperation(QuestPanel? current)
+    {
+        var action = pending;
+        if (action == null || !action.Task.IsCompleted)
+            return;
+        pending = null;
+        var card = action.Card;
+        try
+        {
+            if (action.Task.IsCanceled)
+                return;
+            if (action.Task.IsFaulted)
+                throw new InvalidOperationException(action.Task.Exception?.ToString());
+            if (action.Failed?.Invoke() == true)
+            {
+                card.ReportFailure(null);
+                return;
+            }
+            if (action.Next != null)
+            {
+                pending = action.Next();
+                return;
+            }
+            if (!action.Changed() || !ReferenceEquals(current, card.owner))
+                return;
+
+            if (action.Finish && current.Owns(card))
+            {
+                try { card.ShowFinishMessage(); }
+                catch (Exception error) { Plugin.Report(error); }
+            }
+            current.RefreshAfterAction(card.quest);
+        }
+        catch (Exception error)
+        {
+            card.ReportFailure(error);
+        }
+        finally
+        {
+            card.dirty = true;
+        }
+    }
+
+    private void ShowFinishMessage()
+    {
+        var template = quest.Template;
+        if (!string.IsNullOrWhiteSpace(template.SuccessMessageText) && Singleton<GlobalConfiguration>.Instantiated &&
+            Singleton<GlobalConfiguration>.Instance.TradersSettings.TryGetValue(template.TraderId, out var trader))
+            ItemUiContext.Instance?.ShowDelayTypeWindow(template.Name, template.SuccessMessageText, trader.AvatarURL, 0);
+    }
+
+    private void ReportFailure(Exception? error)
+    {
+        if (error != null)
+            Plugin.Report(error);
+        errorVisible = true;
+        dirty = true;
+    }
+
+    private void AddLine(string? key, string? caption, Action? click)
+    {
+        if (panel == null)
+        {
+            panel = Ui.Rect(row.RectTransform, "Quest card actions");
+            panel.SetSiblingIndex(description.transform.GetSiblingIndex());
+            var layout = panel.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(8, 8, 3, 3);
+            layout.spacing = 2;
+            layout.childControlHeight = true;
+            layout.childForceExpandHeight = false;
+            layout.childControlWidth = true;
+            layout.childForceExpandWidth = true;
+
+            var background = Ui.Rect(panel, "Quest action background");
+            background.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            Ui.Fill(background);
+            Ui.Image(background, Ui.Panel);
+        }
+
+        var line = Ui.Rect(panel, "Quest action line");
+        var element = line.gameObject.AddComponent<LayoutElement>();
+        element.minHeight = LineHeight;
+        element.preferredHeight = LineHeight;
+        if (!string.IsNullOrWhiteSpace(caption))
+        {
+            var label = Ui.Label(line, row._taskLabel.font, caption);
+            label.alignment = TextAlignmentOptions.MidlineLeft;
+            if (click != null)
+                label.rectTransform.offsetMax = new Vector2(-154, 0);
+            else
+                label.color = new Color(.97f, .61f, .52f);
+        }
+        if (key == null || click == null)
+            return;
+
+        var rect = Ui.Rect(line, "Quest action button");
+        Ui.Box(rect, Vector2.right, Vector2.one, new Vector2(-144, 1), new Vector2(0, -1));
+        var button = Ui.Button(rect, click);
+        button.image.color = ButtonColor;
+        button.interactable = pending == null;
+        Ui.Label(rect, row._taskLabel.font, ModLocale.Get(key), 16);
+        buttons.Add(button);
+    }
+
+    private void ClearControls()
+    {
+        if (panel != null)
+        {
+            panel.gameObject.SetActive(false);
+            Object.Destroy(panel.gameObject);
+            panel = null;
+        }
+        buttons.Clear();
+    }
+
+    public void Dispose()
+    {
+        ClearControls();
+        foreach (var objective in objectives.Values)
+            objective.Restore(quest);
+        objectives.Clear();
+    }
+
+    private sealed class Objective(QuestObjectiveView view, Condition condition)
+    {
+        private bool suppressed;
+        internal QuestObjectiveView View { get; } = view;
+        internal Condition Condition { get; } = condition;
+
+        internal bool Matches(Quest quest) => View != null && View._quest?.Pointer == quest.Pointer &&
+            View.Condition?.Pointer == Condition.Pointer;
+
+        internal void HideNative()
+        {
+            var button = View._handoverButton;
+            if (button != null && button.gameObject.activeSelf)
+            {
+                button.gameObject.SetActive(false);
+                suppressed = true;
+            }
+        }
+
+        internal void Restore(Quest quest)
+        {
+            if (!suppressed)
+                return;
+            suppressed = false;
+            if (Matches(quest) && View._handoverButton != null && quest.QuestStatus == EQuestStatus.Started &&
+                !quest.IsConditionDone(Condition))
+                View._handoverButton.gameObject.SetActive(true);
+        }
+    }
+
+    private sealed record Operation(QuestCardActions Card, NativeTask Task, Func<bool>? Failed,
+        Func<bool> Changed, bool Finish, Func<Operation>? Next = null);
 }

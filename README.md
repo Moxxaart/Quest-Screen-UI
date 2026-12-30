@@ -1,67 +1,47 @@
 # Quest Screen UI
 
-Quest Screen UI turns the **Character → Tasks** screen into a compact list with scrollable trader tabs. You can browse the whole list of quests from all traders or view only the quests from a specific trader. You can search by name, description, requirements, and objectives, and filter by location and status.
+Quest Screen UI adds a compact **Character → Tasks** screen with trader tabs, location and status filters, and quest actions in the expanded card.
 
-And there's more...
-
-From an expanded quest, you can accept the quest, hand over items, or turn it in if that action is available at the trader. That saves you the extra clicks of looking up a quest on the Character tab, going to the trader, and opening their Tasks tab before you can accept it, turn it in, or hand over items. You can now do it all in one place, right where it's most convenient.
-
-The mod also adds markers to quest rows. One tooltip shows whether the quest is required for Collector. A separate marker shows which quests completing it unlocks.
-
-![Quest screen overview](Screenshots/Full.PNG)
+![Quest Screen UI on SPT 5.0.0](Screenshots/Full.PNG)
 
 ## Installation
 
-1. Download `QuestScreenUI-0.1.19-SPT-4.1.6.zip` from the repository's **Releases** tab.
-2. Close the client and SPT Server. Extract the ZIP into your **SPT 4.1.6** folder, merging `BepInEx` and `SPT_Runtime`.
-3. Start SPT Server and the game, then open **Character → Tasks** from the main menu.
+1. Download `QuestScreenUI-1.0.0-SPT-5.0.0.zip` from [Releases](https://github.com/Moxxaart/Quest-Screen-UI/releases).
+2. Close the game and SPT Server. Extract the ZIP into your **SPT 5.0.0** folder and merge the `BepInEx` directory.
+3. Start SPT and open **Character → Tasks**.
 
-For solo play, extract the full archive into your SPT folder. For co-op, each player installs `BepInEx`, and the owner of the shared server also installs `SPT_Runtime` on the server. The server component is only needed for the full list of quest links.
+This release installs on the client. For SPT 4.1.6, use [version 0.1.19](https://github.com/Moxxaart/Quest-Screen-UI/releases/tag/v0.1.19).
 
-The bundle includes a BepInEx interface plugin and an optional SPT server mod for the full quest graph. Without the server component, the interface uses the quests available to the client.
+## Using the quest screen
 
-## Use
+- Choose **All** or click a trader portrait to filter the list. The contact button on a portrait opens the trader's conversation when available.
+- Use the game's search alongside the trader, location, and status filters. The location filter matches each map listed for a quest. Hover over the location cell for the full list when a quest spans multiple maps. [Location tooltip](Screenshots/LocationHint.PNG)
+- Expand a quest to **Accept**, **Hand over**, or **Complete** it when the game allows the action. A marker in the row indicates when items can be handed over. [Marker](Screenshots/ItemTransfer.PNG) · [Before handover](Screenshots/ItemTransferBefore.PNG) · [After handover](Screenshots/ItemTransferAfter.PNG)
+- Hover over the diamond for Collector requirements or the quest marker to see which quests it unlocks. The unlock tooltip includes trader portraits and shows progress where a group of quests is required. [Collector marker](Screenshots/CollectorQuestsMark.PNG) · [Quest unlocks](Screenshots/UnlockQuestMark.PNG)
+- **Hide locked** hides locked and timed quests. **Hide completed** hides quests you have turned in. Both filters are saved between sessions.
 
-- Select a trader's PNG portrait or the **All** tab. Current and operational tasks have separate lists.
-- By default, search looks at quest names. Use the gear button to include descriptions or objectives and requirements. **×** clears the search and resets these options. They also reset when you reopen Tasks. Search works with the **Location** and **Status** filters. Click a column header to sort the list.
-- Hover over the new note icon in a quest row to see a list of linked quests with their traders' portraits. The diamond marks quests required for Collector. With the server component installed, the markers also include future and modded quests from the server's quest database.
-- **Hide locked** hides locked quests. **Hide completed** hides quests you've already turned in. Quests that are ready to turn in are available through the **Status** filter. Both checkboxes are saved between launches.
-- Expand a quest to use **Accept**, **Hand over**, or **Complete**. **Hand over** appears when the game finds eligible items. The game handles item selection and removal, Found in Raid requirements, and partial handovers. This works the same way as the corresponding buttons in each trader's Tasks menu.
-- The standard **Quest Items** and **Notes** tabs are available on the right.
+## Settings and translations
 
-[Quest list for a selected trader](Screenshots/TraderTabFilter.PNG) · [Expanded quest with the Hand over button](Screenshots/HandOver.PNG) · [Linked quest marker](Screenshots/UnlockQuestMark.PNG) · [Collector marker](Screenshots/CollectorQuestsMark.PNG)
+Open the BepInEx Configuration Manager and find **Quest Screen UI**. You can toggle the compact screen and each quest marker. **Show offers from Lightkeeper and the BTR Driver** is off by default. Enable it and reopen Tasks to preview their available quests. Accept and turn them in during an in-person meeting. **Refresh quest links** rebuilds the links from the local database and the quest templates received from the current server. [Settings](Screenshots/Settings.png)
 
-## Settings and language
+English and Russian translations are loaded from JSON in `BepInEx/plugins/QuestScreenUI/locales/`. To add a language, copy `en.json`, rename it to the language code (for example, `de.json`), and translate the values. A regional file such as `pt-br.json` can override individual strings. Missing values fall back to English. Restart the client after editing the files.
 
-Press **F12** and find **Quest Screen UI**. In BetterBepInEx, **Show descriptions under settings** controls whether explanations appear beneath the setting name or on hover. While the game is closed, you can edit the settings in `BepInEx/config/com.moxxaart.questscreenui.cfg`. [Screenshot of the F12 menu](Screenshots/Settings.png)
+### Custom quest locations
 
-| Setting | Default | Effect |
-| --- | --- | --- |
-| `General → Enabled` | On | Enables the compact interface the next time you open Tasks. |
-| `General → ShowInPersonQuestOffers` | Off | Shows new quests from Lightkeeper and the BTR Driver after you reopen the screen. Their cards are read-only. |
-| `Filters → HideLocked` | Off | Saves the state of the **Hide locked** checkbox. |
-| `Filters → HideCompleted` | Off | Saves the state of the **Hide completed** checkbox. |
-| `Quest markers → ShowUnlockMarkers` | On | Shows which quests depend on the selected quest. |
-| `Quest markers → ShowCollectorMarkers` | On | Marks quests required for Collector. |
+The mod reads map requirements from the game's quest data. To correct or add a quest's map list, edit `BepInEx/plugins/QuestScreenUI/quest-locations.json` and restart the client. Use the quest template ID as the key and a list of map IDs as the value. Each entry supplies the full list for that quest.
 
-Quest links load the first time you open Tasks. If you've changed your server-side quest mods and restarted the server, click **Refresh quest links** in the **Quest markers** section.
-
-The English and Russian translations follow the game's language. To add a language, copy `en.json` from `BepInEx/plugins/QuestScreenUI/locales/`, name it using that language's code, such as `de.json`, and translate the values. A regional file such as `pt-br.json` can override individual strings. Missing strings fall back to English. Restart the client after editing the files.
+```json
+{
+  "67a09673972c11a3f507731d": ["Sandbox", "TarkovStreets"]
+}
+```
 
 ## Compatibility
 
-- Supports the **VisitAPI 1.3.7** STORY layout. The filters stay beneath the tab bar, and Active Tasks and Operational Tasks switch correctly.
-- Supports **Task List Locations**. Hover over a truncated location label to see the full list. The Location filter matches any map listed for the quest.
-- Fully compatible with my **Quest Screen Optimization** mod, which I recommend. Quest Screen UI handles the interface and filters, while Quest Screen Optimization loads quest rows as you scroll.
-- If you have Hj's Task Search installed, turn off **F12 → TaskSearch → 1. General → Enabled** and reopen **Character → Tasks**. You can leave **Enable in Trader View** on to keep search at traders. [Hj's Task Search](https://github.com/hjal-dev/Task-Search)
-- The compact interface works in **Character → Tasks** outside raids. The standard quest screens at traders are available as usual.
-
-I tested the mod in solo play with Fika 2.4.6 installed. I haven't tested it with another player yet.
+- Quest Screen Optimization can be used alongside Quest Screen UI. It handles quest row loading and reuse.
+- The location tooltip and map filter are built into Quest Screen UI.
+- Tested in solo play with Fika 3.0.0 installed.
 
 ## Build and credits
 
-The instructions list the required game assemblies and the release archive layout. [Build instructions](docs/Build.md)
-
-Created by Moxxaart. The mod is released under the MIT License. I used generative AI to help with the code and documentation. [License](LICENSE.md)
-
-Feel free to build on this mod or reuse parts of it under the MIT License. You don’t need to ask me first. Please keep the applicable copyright and license notices. If you publish what you make, I’d appreciate a credit and a link back to this repository.
+See the [build instructions](docs/Build.md). Created by Moxxaart and released under the [MIT License](LICENSE.md). I used generative AI to assist with the code and documentation.
