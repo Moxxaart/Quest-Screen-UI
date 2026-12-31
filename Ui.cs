@@ -94,6 +94,27 @@ internal static class Ui
         return button;
     }
 
+    internal static void SetStockButtonInteractable(DefaultUIButton button, bool interactable)
+    {
+        button.Interactable = interactable;
+        if (button._button != null)
+            button._button.Interactable = interactable;
+    }
+
+    internal static void AddStockButtonHitArea(DefaultUIButton button)
+    {
+        if (button._button?.transform.TryCast<RectTransform>() is not { } target)
+            return;
+
+        // The objective background otherwise routes the click to the enclosing quest toggle.
+        foreach (var graphic in button.GetComponentsInChildren<Graphic>(true))
+            graphic.raycastTarget = false;
+        var hit = Rect(target, "Quest action hit area");
+        hit.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+        Fill(hit);
+        Image(hit, Color.clear, true);
+    }
+
     internal static TMP_Text Label(RectTransform parent, TMP_FontAsset font, string text, float fontSize = 15)
     {
         var rect = Rect(parent, "Label");

@@ -24,8 +24,9 @@ internal sealed class QuestCardActions : IDisposable
     private readonly Quest quest;
     private readonly QuestController controller;
     private readonly InventoryController inventory;
+    private QuestCardSkips? skips;
     private readonly Dictionary<string, Objective> objectives = new(StringComparer.Ordinal);
-    private readonly List<Button> buttons = [];
+    private Action<bool>? setActionInteractable;
     private RectTransform? panel;
     private bool dirty = true;
     private bool errorVisible;
@@ -40,6 +41,8 @@ internal sealed class QuestCardActions : IDisposable
         this.quest = quest;
         controller = owner.Panel._questController;
         inventory = owner.Panel._inventoryController;
+        if (owner.IsSideQuests && SkipperIntegration.Instance.Value is { } skipper)
+            skips = new QuestCardSkips(description.gameObject, controller, quest, skipper);
         foreach (var objective in description.GetComponentsInChildren<QuestObjectiveView>(true))
             Observe(objective);
     }
@@ -51,14 +54,17 @@ internal sealed class QuestCardActions : IDisposable
     public void Observe(QuestObjectiveView view)
     {
         if (view == null || view._quest?.Pointer != quest.Pointer ||
-            !view.transform.IsChildOf(description.transform) || view.Condition is not { } condition ||
-            (condition.TryCast<ConditionHandoverItem>() == null && condition.TryCast<ConditionWeaponAssembly>() == null))
+            !view.transform.IsChildOf(description.transform) || view.Condition is not { } condition)
+            return;
+
+        skips?.Observe(view, condition);
+        if (condition.TryCast<ConditionHandoverItem>() == null && condition.TryCast<ConditionWeaponAssembly>() == null)
             return;
 
         string id = condition.id.ToString();
         if (!objectives.TryGetValue(id, out var binding) || binding.View.Pointer != view.Pointer)
         {
-            binding?.Restore(quest);
+            binding?.Dispose(quest);
             objectives[id] = new Objective(view, condition);
         }
         dirty = true;
@@ -76,10 +82,19 @@ internal sealed class QuestCardActions : IDisposable
         }
         else if (busy != previousBusy)
         {
-            foreach (var button in buttons)
-                button.interactable = !busy;
+            SetButtonsInteractable(!busy);
         }
         previousBusy = busy;
+        if (skips != null)
+        {
+            try { skips.Tick(); }
+            catch (Exception error)
+            {
+                skips.Dispose();
+                skips = null;
+                Plugin.Report(error);
+            }
+        }
     }
 
     private void Build()
@@ -98,11 +113,18 @@ internal sealed class QuestCardActions : IDisposable
         {
             if (showActions && status == EQuestStatus.Started && CanHandover(objective))
             {
-                AddLine("action_handover", objective.View._description?.text, () => Handover(objective));
+                objective.Button ??= new QuestObjectiveButton(objective.View, row._taskLabel.font,
+                    ModLocale.Get("action_handover"), 144, () => Handover(objective),
+                    objective.View._handoverButton ?? TraderQuestAssets.HandoverButton());
+                objective.Button.SetInteractable(pending == null);
+                objective.Button.SetVisible(true);
                 objective.HideNative();
             }
             else
+            {
+                objective.Button?.SetVisible(false);
                 objective.Restore(quest);
+            }
         }
 
         if (errorVisible)
@@ -190,8 +212,7 @@ internal sealed class QuestCardActions : IDisposable
         try
         {
             errorVisible = false;
-            foreach (var button in buttons)
-                button.interactable = false;
+            SetButtonsInteractable(false);
             pending = start();
             dirty = true;
         }
@@ -262,6 +283,14 @@ internal sealed class QuestCardActions : IDisposable
 
     private void AddLine(string? key, string? caption, Action? click)
     {
+        string? iconId = key switch
+        {
+            "action_accept" => "accept",
+            "action_complete" => "done",
+            _ => null
+        };
+        var native = iconId != null ? TraderQuestAssets.ActionButton() : null;
+        float height = native != null ? 46 : LineHeight;
         if (panel == null)
         {
             panel = Ui.Rect(row.RectTransform, "Quest card actions");
@@ -277,13 +306,13 @@ internal sealed class QuestCardActions : IDisposable
             var background = Ui.Rect(panel, "Quest action background");
             background.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
             Ui.Fill(background);
-            Ui.Image(background, Ui.Panel);
+            Ui.Image(background, new Color32(10, 11, 11, 255));
         }
 
         var line = Ui.Rect(panel, "Quest action line");
         var element = line.gameObject.AddComponent<LayoutElement>();
-        element.minHeight = LineHeight;
-        element.preferredHeight = LineHeight;
+        element.minHeight = height;
+        element.preferredHeight = height;
         if (!string.IsNullOrWhiteSpace(caption))
         {
             var label = Ui.Label(line, row._taskLabel.font, caption);
@@ -297,12 +326,38 @@ internal sealed class QuestCardActions : IDisposable
             return;
 
         var rect = Ui.Rect(line, "Quest action button");
-        Ui.Box(rect, Vector2.right, Vector2.one, new Vector2(-144, 1), new Vector2(0, -1));
-        var button = Ui.Button(rect, click);
-        button.image.color = ButtonColor;
-        button.interactable = pending == null;
-        Ui.Label(rect, row._taskLabel.font, ModLocale.Get(key), 16);
-        buttons.Add(button);
+        float width = native != null ? 238 : 144;
+        Ui.Box(rect, Vector2.right, Vector2.one, new Vector2(-width, 1), new Vector2(0, -1));
+        if (native != null)
+        {
+            var button = Object.Instantiate(native, rect, false);
+            Ui.Fill(button.RectTransform);
+            button.gameObject.SetActive(true);
+            for (int index = 0; index < button.OnClick.GetPersistentEventCount(); index++)
+                button.OnClick.SetPersistentListenerState(index, UnityEngine.Events.UnityEventCallState.Off);
+            button.OnClick.RemoveAllListeners();
+            button.OnClick.AddListener(click);
+            button.SetRawText(ModLocale.Get(key).ToUpperInvariant(), native.HeaderSize > 0 ? native.HeaderSize : 22);
+            if (iconId != null && TraderQuestAssets.ActionIcon(iconId) is { } icon && icon != null)
+                button.SetIcon(icon, icon);
+            Ui.AddStockButtonHitArea(button);
+            setActionInteractable = value => Ui.SetStockButtonInteractable(button, value);
+        }
+        else
+        {
+            var button = Ui.Button(rect, click);
+            button.image.color = ButtonColor;
+            Ui.Label(rect, row._taskLabel.font, ModLocale.Get(key), 16);
+            setActionInteractable = value => button.interactable = value;
+        }
+        setActionInteractable(pending == null);
+    }
+
+    private void SetButtonsInteractable(bool value)
+    {
+        setActionInteractable?.Invoke(value);
+        foreach (var objective in objectives.Values)
+            objective.Button?.SetInteractable(value);
     }
 
     private void ClearControls()
@@ -313,14 +368,15 @@ internal sealed class QuestCardActions : IDisposable
             Object.Destroy(panel.gameObject);
             panel = null;
         }
-        buttons.Clear();
+        setActionInteractable = null;
     }
 
     public void Dispose()
     {
+        skips?.Dispose();
         ClearControls();
         foreach (var objective in objectives.Values)
-            objective.Restore(quest);
+            objective.Dispose(quest);
         objectives.Clear();
     }
 
@@ -329,6 +385,7 @@ internal sealed class QuestCardActions : IDisposable
         private bool suppressed;
         internal QuestObjectiveView View { get; } = view;
         internal Condition Condition { get; } = condition;
+        internal QuestObjectiveButton? Button { get; set; }
 
         internal bool Matches(Quest quest) => View != null && View._quest?.Pointer == quest.Pointer &&
             View.Condition?.Pointer == Condition.Pointer;
@@ -351,6 +408,12 @@ internal sealed class QuestCardActions : IDisposable
             if (Matches(quest) && View._handoverButton != null && quest.QuestStatus == EQuestStatus.Started &&
                 !quest.IsConditionDone(Condition))
                 View._handoverButton.gameObject.SetActive(true);
+        }
+
+        internal void Dispose(Quest quest)
+        {
+            Button?.Dispose();
+            Restore(quest);
         }
     }
 

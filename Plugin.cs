@@ -8,6 +8,8 @@ using EFT.Quests;
 using EFT.UI;
 using HarmonyLib;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 using QuestPredicate = Il2CppSystem.Func<EFT.Quests.Quest, bool>;
 
 namespace QuestScreenUI;
@@ -18,7 +20,7 @@ namespace QuestScreenUI;
 public sealed class Plugin : BasePlugin
 {
     public const string Id = "com.moxxaart.questscreenui";
-    public const string Version = "1.1.0";
+    public const string Version = "1.1.7";
     private static readonly Regex SearchMark = new(@"<mark\s*=[^>]*>", RegexOptions.IgnoreCase);
     private static Plugin instance = null!;
     private ConfigEntry<bool> enabledOnOpen = null!;
@@ -76,6 +78,8 @@ public sealed class Plugin : BasePlugin
                 postfix: new HarmonyMethod(typeof(Plugin), nameof(FitBoundRow)));
             harmony.Patch(AccessTools.Method(typeof(NotesTask), nameof(NotesTask._Init_b__36_0)),
                 postfix: new HarmonyMethod(typeof(Plugin), nameof(ColorRowSelection)));
+            harmony.Patch(AccessTools.Method(typeof(Toggle), nameof(Toggle.OnPointerClick), [typeof(PointerEventData)]),
+                prefix: new HarmonyMethod(typeof(Plugin), nameof(AllowQuestRowClick)));
             harmony.Patch(AccessTools.Method(typeof(RichTextMarkWrapper), nameof(RichTextMarkWrapper.SetMask)),
                 postfix: new HarmonyMethod(typeof(Plugin), nameof(ColorSearchMatches)));
             harmony.Patch(AccessTools.Method(typeof(QuestObjectiveView), nameof(QuestObjectiveView.Show)),
@@ -235,6 +239,19 @@ public sealed class Plugin : BasePlugin
 
     private static void ColorRowSelection(NotesTask __instance, bool __0) =>
         instance.current?.SelectRow(__instance, __0);
+
+    private static bool AllowQuestRowClick(Toggle __instance, PointerEventData __0)
+    {
+        var view = instance.current;
+        if (view?.IsVisible != true || __0 == null || __instance.transform.parent != view.Panel._notesTaskContent ||
+            __instance.GetComponent<NotesTask>() is not { } row || row == null || !CompactRow.IsCompact(row))
+            return true;
+
+        var header = row.transform.Find(CompactRow.HeaderName)?.TryCast<RectTransform>();
+        return header == null ||
+            (RectTransformUtility.RectangleContainsScreenPoint(header, __0.pressPosition, __0.pressEventCamera) &&
+             RectTransformUtility.RectangleContainsScreenPoint(header, __0.position, __0.pressEventCamera));
+    }
 
     private static void BindObjective(QuestObjectiveView __instance) => instance.current?.ObserveObjective(__instance);
 

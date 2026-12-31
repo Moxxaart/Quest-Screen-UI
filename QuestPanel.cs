@@ -310,6 +310,7 @@ internal sealed class QuestPanel : IDisposable
         CompactRow.Fit(row, showTrader);
         rowPalettes[row.Pointer] = CompactRow.ReadPalette(row);
         bool matches = quest != null && row._quest?.Pointer == quest.Pointer;
+        CompactRow.BindNewQuest(row, Tooltip, matches && quest!.QuestStatus == EQuestStatus.AvailableForStart);
         BindMarkers(row, matches ? quest : null);
         BindRowLocation(row, matches ? quest : null);
         if (!matches || quest == null)
@@ -395,18 +396,17 @@ internal sealed class QuestPanel : IDisposable
 
     private void BindMarkers(NotesTask row, Quest? quest)
     {
-        if (markers == null)
-            return;
         try
         {
-            markers.Bind(row, Tooltip, relations, quest);
+            markers?.Bind(row, Tooltip, relations, quest);
         }
         catch (Exception error)
         {
-            markers.Dispose();
+            markers?.Dispose();
             markers = null;
             Plugin.Report(error);
         }
+        QuestMarkers.Align(row);
     }
 
     internal void UpdateQuestMarkers()
@@ -438,7 +438,10 @@ internal sealed class QuestPanel : IDisposable
             if (row != null && row.gameObject.activeInHierarchy && row._quest?.Pointer == quest.Pointer &&
                 quest.QuestStatus == EQuestStatus.Started && QuestCardActions.CanUseTrader(controller, quest) &&
                 controller.CanHandoverAnyItems(quest))
+            {
                 CompactRow.ShowHandover(row, Tooltip);
+                QuestMarkers.Align(row);
+            }
         }
         while (handoverChecks.Count != 0 && Stopwatch.GetElapsedTime(started).TotalMilliseconds < 1);
     }

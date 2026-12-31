@@ -15,7 +15,9 @@ internal sealed class QuestMarkers(bool showCollector, bool showUnlocks, QuestKe
     private const string CollectorName = "Collector quest marker";
     private const string UnlockName = "Quest unlock marker";
     private const string KeyName = "Quest key marker";
-    private const float Width = 22;
+    private const float Width = 26;
+    private static readonly string[][] RightToLeft =
+        [[CompactRow.HandoverMarker, CompactRow.NewQuestMarker], [UnlockName], [KeyName], [CollectorName]];
     private static Sprite? collectorSprite;
     private static Sprite? unlockSprite;
     private static Sprite? keySprite;
@@ -37,7 +39,6 @@ internal sealed class QuestMarkers(bool showCollector, bool showUnlocks, QuestKe
         bool alternative = showCollector && questId != null && relations?.CanHelpCollector(questId) == true;
         var related = showUnlocks && questId != null && relations != null ? VisibleLinks(relations, questId) : null;
         bool unlock = related is { Count: > 0 };
-        var anchor = new Vector2(title.anchorMax.x, .5f);
 
         var collectorMarker = header.Find(CollectorName)?.TryCast<RectTransform>();
         if (required || alternative)
@@ -47,7 +48,7 @@ internal sealed class QuestMarkers(bool showCollector, bool showUnlocks, QuestKe
             icon.color = required ? new Color(.76f, .87f, .89f) : new Color(.77f, .66f, .42f);
             Ui.SetTooltip(collectorMarker, tooltip, ModLocale.Get(required
                 ? "marker_collector_description" : "marker_collector_progress"));
-            Place(collectorMarker, 1);
+            collectorMarker.gameObject.SetActive(true);
         }
         else if (collectorMarker != null)
             collectorMarker.gameObject.SetActive(false);
@@ -61,7 +62,7 @@ internal sealed class QuestMarkers(bool showCollector, bool showUnlocks, QuestKe
                 (!hoverTargets.TryGetValue(target, out var binding) || !ReferenceEquals(binding.Quests, related)))
                 CloseCard();
             hoverTargets[target] = new HoverBinding(unlockMarker, tooltip, row._taskLabel.font, related!);
-            Place(unlockMarker, 0);
+            unlockMarker.gameObject.SetActive(true);
         }
         else if (unlockMarker != null)
         {
@@ -72,22 +73,18 @@ internal sealed class QuestMarkers(bool showCollector, bool showUnlocks, QuestKe
                 CloseCard();
         }
 
-        int slots = showCollector ? 2 : showUnlocks ? 1 : 0;
         var keyMarker = header.Find(KeyName)?.TryCast<RectTransform>();
         if (quest != null && keys?.GroupsFor(quest) is { } groups)
         {
             keyMarker ??= CreateMarker(KeyName, keySprite ??= LoadSprite("quest-key"));
             keys.Bind(keyMarker, tooltip, quest, groups);
-            Place(keyMarker, slots++);
+            keyMarker.gameObject.SetActive(true);
         }
         else if (keyMarker != null)
         {
             keyMarker.gameObject.SetActive(false);
             keys?.Unbind(keyMarker);
         }
-
-        float reserved = slots == 0 ? 0 : slots * Width + 4;
-        title.offsetMax = new Vector2(-reserved, title.offsetMax.y);
 
         RectTransform CreateMarker(string name, Sprite sprite)
         {
@@ -100,13 +97,27 @@ internal sealed class QuestMarkers(bool showCollector, bool showUnlocks, QuestKe
             image.preserveAspect = true;
             return marker;
         }
+    }
 
-        void Place(RectTransform marker, int index)
+    internal static void Align(NotesTask row)
+    {
+        var title = row._taskLabel.rectTransform;
+        var anchor = new Vector2(title.anchorMax.x, .5f);
+        int reservedSlots = 0;
+        for (int index = 0; index < RightToLeft.Length; index++)
         {
-            float right = -index * Width - 2;
-            Ui.Box(marker, anchor, anchor, new Vector2(right - Width, -11), new Vector2(right, 11));
-            marker.gameObject.SetActive(true);
+            foreach (string name in RightToLeft[index])
+            {
+                var marker = title.parent.Find(name)?.TryCast<RectTransform>();
+                if (marker == null || !marker.gameObject.activeSelf)
+                    continue;
+                float right = -index * Width - 2;
+                Ui.Box(marker, anchor, anchor, new Vector2(right - Width, -Width / 2), new Vector2(right, Width / 2));
+                reservedSlots = index + 1;
+            }
         }
+        float reserved = reservedSlots == 0 ? 0 : reservedSlots * Width + 4;
+        title.offsetMax = new Vector2(-reserved, title.offsetMax.y);
     }
 
     private IReadOnlyList<QuestRelations.NextQuest> VisibleLinks(QuestRelations relations, string id)

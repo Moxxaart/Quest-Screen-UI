@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>QuestScreenUI</AssemblyName>
-    <Version>1.1.0</Version>
+    <Version>1.1.7</Version>
     <Authors>Moxxaart</Authors>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -25,6 +25,7 @@
     <Reference Include="BitPacking" HintPath="$(InteropPath)/BitPacking.dll" Private="false" />
     <Reference Include="Comfort" HintPath="$(InteropPath)/Comfort.dll" Private="false" />
     <Reference Include="Comfort.Unity" HintPath="$(InteropPath)/Comfort.Unity.dll" Private="false" />
+    <Reference Include="CoreServices" HintPath="$(InteropPath)/CoreServices.dll" Private="false" />
     <Reference Include="Diz.Binding" HintPath="$(InteropPath)/Diz.Binding.dll" Private="false" />
     <Reference Include="Il2Cppmscorlib" HintPath="$(InteropPath)/Il2Cppmscorlib.dll" Private="false" />
     <Reference Include="Il2CppSystem.Core" HintPath="$(InteropPath)/Il2CppSystem.Core.dll" Private="false" />

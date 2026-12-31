@@ -31,12 +31,12 @@ internal static class ModLocale
     }
 
     internal static ConfigDescription Describe(string category, string title, string help,
-        Action<ConfigEntryBase>? drawer = null)
+        Action<ConfigEntryBase>? drawer = null, bool? hideDefaultButton = null)
     {
         var tag = new ConfigurationManagerAttributes
         {
             CustomDrawer = drawer,
-            HideDefaultButton = drawer == null ? null : true
+            HideDefaultButton = hideDefaultButton ?? (drawer == null ? (bool?)null : true)
         };
         settings.Add((category, title, help, tag));
         Translate(tag, category, title, help);

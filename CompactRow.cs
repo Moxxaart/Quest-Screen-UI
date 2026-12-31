@@ -14,7 +14,9 @@ internal static class CompactRow
     private const float ClassLeft = TypeLeft + .042f;
     private const float TitleLeft = ClassLeft + .045f;
     private const string OriginalElements = "Original quest header elements";
-    private const string HandoverMarker = "Handover available";
+    internal const string HeaderName = "TaskShortInfo";
+    internal const string HandoverMarker = "Handover available";
+    internal const string NewQuestMarker = "New quest available";
     private static readonly Color SelectedBackground = new(.27f, .20f, .105f);
     private static readonly Color SelectedText = new(.86f, .90f, .91f);
 
@@ -52,7 +54,7 @@ internal static class CompactRow
         foreach (var child in originalChildren)
             child.SetParent(legacy, false);
 
-        var header = Ui.Rect(root, "TaskShortInfo");
+        var header = Ui.Rect(root, HeaderName);
         var size = header.gameObject.AddComponent<LayoutElement>();
         size.minHeight = Height;
         size.preferredHeight = Height;
@@ -136,32 +138,71 @@ internal static class CompactRow
         if (marker == null)
         {
             marker = Ui.Rect(title.parent, HandoverMarker);
-            Ui.RoundCorners(Ui.Image(marker, new Color(.17f, .30f, .26f), true));
+            var background = Ui.Image(marker, Color.clear, true);
             Ui.SetTooltip(marker, tooltip, ModLocale.Get("handover_available"));
 
-            var center = new Vector2(.5f, .5f);
-            var ink = new Color(.72f, .91f, .81f);
-            var tray = Ui.Rect(marker, "Tray");
-            Ui.Box(tray, center, center, new Vector2(-6, -5), new Vector2(6, -3.5f));
-            Ui.Image(tray, ink);
-            var stem = Ui.Rect(marker, "Arrow stem");
-            Ui.Box(stem, center, center, new Vector2(-.75f, -.5f), new Vector2(.75f, 6));
-            Ui.Image(stem, ink);
-            var head = Ui.Rect(marker, "Arrowhead");
-            Ui.Box(head, center, center, new Vector2(-2.75f, -.75f), new Vector2(2.75f, 4.75f));
-            head.localRotation = Quaternion.Euler(0, 0, 45);
-            var left = Ui.Rect(head, "Left stroke");
-            Ui.Box(left, Vector2.zero, Vector2.up, Vector2.zero, new Vector2(1.5f, 0));
-            Ui.Image(left, ink);
-            var right = Ui.Rect(head, "Right stroke");
-            Ui.Box(right, Vector2.zero, Vector2.right, Vector2.zero, new Vector2(0, 1.5f));
-            Ui.Image(right, ink);
+            var sprite = TraderQuestAssets.HandoverIcon();
+            if (sprite != null)
+            {
+                DrawTraderIcon(marker, sprite);
+            }
+            else
+            {
+                background.color = new Color(.17f, .30f, .26f);
+                Ui.RoundCorners(background);
+                DrawFallbackHandoverIcon(marker);
+            }
         }
 
-        var anchor = new Vector2(title.anchorMin.x, .5f);
-        Ui.Box(marker, anchor, anchor, new Vector2(3, -10), new Vector2(23, 10));
-        title.offsetMin = new Vector2(28, title.offsetMin.y);
         marker.gameObject.SetActive(true);
+    }
+
+    internal static void BindNewQuest(NotesTask row, SimpleTooltip? tooltip, bool available)
+    {
+        var header = row._taskLabel.rectTransform.parent;
+        var marker = header.Find(NewQuestMarker)?.TryCast<RectTransform>();
+        if (available && marker == null && TraderQuestAssets.NewQuestIcon() is { } sprite && sprite != null)
+        {
+            marker = Ui.Rect(header, NewQuestMarker);
+            Ui.Image(marker, Color.clear, true);
+            DrawTraderIcon(marker, sprite);
+        }
+        if (marker != null)
+        {
+            marker.gameObject.SetActive(available);
+            if (available)
+                Ui.SetTooltip(marker, tooltip, ModLocale.Get("status_new"));
+        }
+    }
+
+    private static void DrawTraderIcon(RectTransform marker, Sprite sprite)
+    {
+        var icon = Ui.Rect(marker, "Trader status icon");
+        Ui.Fill(icon, 2);
+        var image = Ui.Image(icon, Color.white);
+        image.sprite = sprite;
+        image.preserveAspect = true;
+    }
+
+    private static void DrawFallbackHandoverIcon(RectTransform marker)
+    {
+        var center = new Vector2(.5f, .5f);
+        var ink = new Color(.72f, .91f, .81f);
+        var tray = Ui.Rect(marker, "Tray");
+        Ui.Box(tray, center, center, new Vector2(-6, -5), new Vector2(6, -3.5f));
+        Ui.Image(tray, ink);
+        var stem = Ui.Rect(marker, "Arrow stem");
+        Ui.Box(stem, center, center, new Vector2(-.75f, -.5f), new Vector2(.75f, 6));
+        Ui.Image(stem, ink);
+        var head = Ui.Rect(marker, "Arrowhead");
+        Ui.Box(head, center, center, new Vector2(-2.75f, -.75f), new Vector2(2.75f, 4.75f));
+        head.localRotation = Quaternion.Euler(0, 0, 45);
+        var left = Ui.Rect(head, "Left stroke");
+        Ui.Box(left, Vector2.zero, Vector2.up, Vector2.zero, new Vector2(1.5f, 0));
+        Ui.Image(left, ink);
+        var right = Ui.Rect(head, "Right stroke");
+        Ui.Box(right, Vector2.zero, Vector2.right, Vector2.zero, new Vector2(0, 1.5f));
+        Ui.Image(right, ink);
     }
 
     public static Palette ReadPalette(NotesTask row) =>

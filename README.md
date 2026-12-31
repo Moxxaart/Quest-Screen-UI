@@ -10,7 +10,7 @@ Quest Screen UI adds a compact **Character → Tasks** screen with trader tabs, 
 
 ## Installation
 
-1. Download `QuestScreenUI-1.1.0-SPT-5.0.0.zip` from [Releases](https://github.com/Moxxaart/Quest-Screen-UI/releases).
+1. Download `QuestScreenUI-1.1.7-SPT-5.0.0.zip` from [Releases](https://github.com/Moxxaart/Quest-Screen-UI/releases).
 2. Close the game and SPT Server. Extract the ZIP into your **SPT 5.0.0** folder and merge the `BepInEx` directory.
 3. Start SPT and open **Character → Tasks**.
 
