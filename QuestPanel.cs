@@ -55,7 +55,8 @@ internal sealed class QuestPanel : IDisposable
 
     public QuestPanel(TasksPanel panel, QuestPredicate originalFilter, bool hideLocked,
         bool hideCompleted, Action refresh, TasksScreen? screen, QuestRelationSource? relationSource,
-        bool showCollector, bool showUnlocks, QuestLocations questLocations, bool showInPersonOffers)
+        bool showCollector, bool showUnlocks, QuestLocations questLocations, bool showInPersonOffers,
+        QuestKeyCatalog? questKeys)
     {
         Panel = panel;
         Screen = screen;
@@ -65,10 +66,10 @@ internal sealed class QuestPanel : IDisposable
         this.refresh = refresh;
         this.questLocations = questLocations;
         this.showInPersonOffers = showInPersonOffers;
-        if (IsSideQuests && relationSource != null && (showCollector || showUnlocks))
+        if (IsSideQuests && (showCollector || showUnlocks || questKeys != null))
         {
-            this.relationSource = relationSource;
-            markers = new QuestMarkers(showCollector, showUnlocks);
+            this.relationSource = showCollector || showUnlocks ? relationSource : null;
+            markers = new QuestMarkers(showCollector, showUnlocks, questKeys);
         }
         Filter = new Func<Quest, bool>(Matches);
         originalTemplate = panel._notesTaskTemplate;
@@ -387,8 +388,6 @@ internal sealed class QuestPanel : IDisposable
         }
         catch (Exception error)
         {
-            markers.Dispose();
-            markers = null;
             Plugin.Report(error);
             return false;
         }
@@ -400,7 +399,7 @@ internal sealed class QuestPanel : IDisposable
             return;
         try
         {
-            markers.Bind(row, Tooltip, relations, quest?.Template?.Id);
+            markers.Bind(row, Tooltip, relations, quest);
         }
         catch (Exception error)
         {
@@ -422,7 +421,7 @@ internal sealed class QuestPanel : IDisposable
                     BindMarkers(row, pair.Key);
             }
         }
-        markers?.UpdateHover(Panel._questController);
+        markers?.Update(Panel._questController);
     }
 
     internal void UpdateHandoverMarkers()
@@ -461,7 +460,11 @@ internal sealed class QuestPanel : IDisposable
             CloseCard();
     }
 
-    public void ObserveObjective(QuestObjectiveView objective) => card?.Observe(objective);
+    public void ObserveObjective(QuestObjectiveView objective)
+    {
+        card?.Observe(objective);
+        markers?.RefreshKeyProgress();
+    }
 
     public bool Owns(QuestCardActions actions) => ReferenceEquals(card, actions) && IsVisible;
 

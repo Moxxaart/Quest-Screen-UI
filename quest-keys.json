@@ -1,0 +1,997 @@
+{
+  "5936da9e86f7742d65037edf": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5937ee6486f77408994ba448"
+      ],
+      "objectiveIds": [
+        "5968ec9986f7741ddd6c1012"
+      ]
+    }
+  ],
+  "59674eb386f774539f14813a": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5780d0532459777a5108b9a2"
+      ],
+      "objectiveIds": [
+        "5968929e86f7740d121082d3"
+      ]
+    }
+  ],
+  "5967530a86f77462ba22226b": [
+    {
+      "kind": "bypass",
+      "keyIds": [
+        "5938144586f77473c2087145"
+      ],
+      "objectiveIds": [
+        "5968943f86f7740d137ebfc2"
+      ],
+      "issuedKeyIds": [
+        "5938144586f77473c2087145"
+      ],
+      "note": "key_route_bunkhouse"
+    },
+    {
+      "kind": "optional",
+      "keyIds": [
+        "5448ba0b4bdc2d02308b456c"
+      ],
+      "objectiveIds": [
+        "5a3fbdb086f7745a554f0c31"
+      ],
+      "note": "key_route_factory_copy"
+    }
+  ],
+  "59675d6c86f7740a842fc482": [
+    {
+      "kind": "handover",
+      "keyIds": [
+        "591afe0186f77431bd616a11"
+      ],
+      "objectiveIds": [
+        "5967938c86f77468cf5f9f54"
+      ],
+      "optional": true
+    }
+  ],
+  "5967725e86f774601a446662": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5938504186f7740991483f30"
+      ],
+      "objectiveIds": [
+        "5968981986f7740d1648df42"
+      ],
+      "issuedKeyIds": [
+        "5938504186f7740991483f30"
+      ]
+    },
+    {
+      "kind": "optional",
+      "keyIds": [
+        "5780cf942459777df90dcb72"
+      ],
+      "objectiveIds": [
+        "5a3fc03286f77414d64f9941"
+      ]
+    }
+  ],
+  "59689fbd86f7740d137ebfc4": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5938603e86f77435642354f4"
+      ],
+      "objectiveIds": [
+        "5a3fb73b86f77458e0324376"
+      ]
+    }
+  ],
+  "5969f9e986f7741dde183a50": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "59387a4986f77401cc236e62"
+      ],
+      "objectiveIds": [
+        "5969fa4886f7741ddb481544"
+      ]
+    }
+  ],
+  "596b43fb86f77457ca186186": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "593962ca86f774068014d9af"
+      ],
+      "objectiveIds": [
+        "596b44b686f77457cb50ecca"
+      ]
+    }
+  ],
+  "5979eee086f774311955e614": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "593aa4be86f77457f56379f8"
+      ],
+      "objectiveIds": [
+        "5979ef4586f77431307dc513"
+      ],
+      "note": "key_route_golden_swag"
+    }
+  ],
+  "5979f9ba86f7740f6c3fe9f2": [
+    {
+      "kind": "handover",
+      "keyIds": [
+        "5780cfa52459777dfb276eb1"
+      ],
+      "objectiveIds": [
+        "5979fc9286f77426d702a0f5"
+      ],
+      "note": "key_route_chemical_train"
+    }
+  ],
+  "597a0b2986f77426d66c0633": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5780cfa52459777dfb276eb1"
+      ],
+      "objectiveIds": [
+        "597a0be986f774273b74f673",
+        "597a0bb486f77426d66c0634"
+      ],
+      "issuedKeyIds": [
+        "5780cfa52459777dfb276eb1"
+      ]
+    }
+  ],
+  "59c9392986f7742f6923add2": [
+    {
+      "kind": "handover",
+      "keyIds": [
+        "593aa4be86f77457f56379f8"
+      ],
+      "objectiveIds": [
+        "59c93d4e86f774496b698953"
+      ]
+    },
+    {
+      "kind": "handover",
+      "keyIds": [
+        "591afe0186f77431bd616a11"
+      ],
+      "objectiveIds": [
+        "59c93d8086f7742a19140436"
+      ]
+    },
+    {
+      "kind": "handover",
+      "keyIds": [
+        "5913915886f774123603c392"
+      ],
+      "objectiveIds": [
+        "59c93d9c86f7742f6923add3"
+      ]
+    },
+    {
+      "kind": "handover",
+      "keyIds": [
+        "5913877a86f774432f15d444"
+      ],
+      "objectiveIds": [
+        "59c93dbf86f7742a424eaa34"
+      ]
+    }
+  ],
+  "5a03296886f774569778596a": [
+    {
+      "kind": "alternative",
+      "keyIds": [
+        "5a0ee34586f774023b6ee092",
+        "5a13ef0686f7746e5a411744"
+      ],
+      "objectiveIds": [
+        "5a3ba65f86f7743af1475f11"
+      ],
+      "note": "key_route_west_balcony"
+    }
+  ],
+  "5a27bb1e86f7741f27621b7e": [
+    {
+      "kind": "alternative",
+      "keyIds": [
+        "5a145d4786f7744cbb6f4a12",
+        "5a145d7b86f7744cbb6f4a13"
+      ],
+      "objectiveIds": [
+        "5a28183186f774398675d127"
+      ],
+      "note": "key_route_east_balcony"
+    }
+  ],
+  "5a27bc6986f7741c7358402b": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5a0eee1486f77402aa773226"
+      ],
+      "objectiveIds": [
+        "5a2e958d86f77416be092111"
+      ]
+    }
+  ],
+  "5a68663e86f774501078f78a": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5a13f46386f7741dd7384b04"
+      ],
+      "objectiveIds": [
+        "5a68760f86f7743cc55d8709"
+      ]
+    }
+  ],
+  "5ac3462b86f7741d6118b983": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5780d0532459777a5108b9a2"
+      ],
+      "objectiveIds": [
+        "5ac6248586f77416781dd3a3"
+      ]
+    }
+  ],
+  "5ae4493d86f7744b8e15aa8f": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5ad5cfbd86f7742c825d6104"
+      ],
+      "objectiveIds": [
+        "5ae9b5bd86f774307c29df37"
+      ]
+    }
+  ],
+  "5ae449d986f774453a54a7e1": [
+    {
+      "kind": "plant",
+      "keyIds": [
+        "5ad7247386f7747487619dc3"
+      ],
+      "objectiveIds": [
+        "6a60aab8ada1a08abcaa3649"
+      ]
+    },
+    {
+      "kind": "plant",
+      "keyIds": [
+        "5ad7242b86f7740a6a3abd43"
+      ],
+      "objectiveIds": [
+        "6a60aaba4566667d4c8eefad"
+      ]
+    },
+    {
+      "kind": "plant",
+      "keyIds": [
+        "5ad7217186f7746744498875"
+      ],
+      "objectiveIds": [
+        "6a60aabcecee1ccc0876e5e6"
+      ]
+    }
+  ],
+  "5d25e2ee86f77443e35162ea": [
+    {
+      "kind": "handover",
+      "keyIds": [
+        "5d08d21286f774736e7c94c3"
+      ],
+      "objectiveIds": [
+        "5d272a0b86f7745ba2701532"
+      ],
+      "foundInRaid": true
+    }
+  ],
+  "5d25e4b786f77408251c4bfc": [
+    {
+      "kind": "handover",
+      "keyIds": [
+        "5c94bbff86f7747ee735c08f"
+      ],
+      "objectiveIds": [
+        "5d8a09d386f77410b4225d13"
+      ],
+      "quantity": 2,
+      "foundInRaid": true
+    }
+  ],
+  "5edaba7c0c502106f869bc02": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5a0eb6ac86f7743124037a28"
+      ],
+      "objectiveIds": [
+        "5edabbff0880da21347b382b"
+      ]
+    }
+  ],
+  "5edac34d0bb72a50635c2bfa": [
+    {
+      "kind": "handover",
+      "keyIds": [
+        "5c94bbff86f7747ee735c08f"
+      ],
+      "objectiveIds": [
+        "5f04935cde3b9e0ecf03d864"
+      ],
+      "quantity": 10,
+      "foundInRaid": true
+    }
+  ],
+  "5edac63b930f5454f51e128b": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5efde6b4f5448336730dbd61"
+      ],
+      "objectiveIds": [
+        "5eff5674befb6436ce3bbaf7"
+      ]
+    }
+  ],
+  "5f04886a3937dc337a6b8238": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5eff09cd30a7dc22fd1ddfed"
+      ],
+      "objectiveIds": [
+        "5f0488c590eea473df674002"
+      ]
+    }
+  ],
+  "6086c852c945025d41566124": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5d9f1fa686f774726974a992"
+      ],
+      "objectiveIds": [
+        "608826f3949eb1096c454fd0",
+        "60882714c18cfa2a4e2afe59"
+      ]
+    }
+  ],
+  "60896e28e4a85c72ef3fa301": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5d947d4e86f774447b415895"
+      ],
+      "objectiveIds": [
+        "6091698a30bb620b3239874c"
+      ]
+    },
+    {
+      "kind": "required",
+      "keyIds": [
+        "5d947d3886f774447b415893"
+      ],
+      "objectiveIds": [
+        "60ae12ffb809a474875907aa"
+      ]
+    }
+  ],
+  "6089732b59b92115597ad789": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5d9f1fa686f774726974a992"
+      ],
+      "objectiveIds": [
+        "6092942fb0f07c6ea1246e3a"
+      ]
+    }
+  ],
+  "6089743983426423753cd58a": [
+    {
+      "kind": "handover_alternatives",
+      "keyIds": [
+        "5d80cb3886f77440556dbf09",
+        "5d95d6fa86f77424484aa5e9",
+        "5d80cb5686f77440545d1286",
+        "5d95d6be86f77424444eb3a7"
+      ],
+      "objectiveIds": [
+        "6a5ab8ac7119466cb512579d"
+      ],
+      "quantity": 3,
+      "foundInRaid": true
+    }
+  ],
+  "608974af4b05530f55550c21": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5d80c6c586f77440351beef1"
+      ],
+      "objectiveIds": [
+        "608bd2465e0ef91ab810f98a"
+      ]
+    },
+    {
+      "kind": "required",
+      "keyIds": [
+        "5d80cd1a86f77402aa362f42"
+      ],
+      "objectiveIds": [
+        "608bd0c20637f21f9934b6e4"
+      ]
+    },
+    {
+      "kind": "required",
+      "keyIds": [
+        "5d80ccac86f77470841ff452"
+      ],
+      "objectiveIds": [
+        "608bd136c61c4b541b381da3"
+      ]
+    },
+    {
+      "kind": "required",
+      "keyIds": [
+        "5d80ccdd86f77474f7575e02"
+      ],
+      "objectiveIds": [
+        "608bd149f597ad0a33574d74"
+      ]
+    },
+    {
+      "kind": "no_key",
+      "objectiveIds": [
+        "608bd0a053b9dd01a116f474"
+      ],
+      "note": "key_route_reserve_open"
+    }
+  ],
+  "626bd75d5bef5d7d590bd415": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "62987c658081af308d7558c6"
+      ],
+      "objectiveIds": [
+        "63ac19f9de609574d97adf78",
+        "62863b9ae5b4f5010e0d30c8"
+      ]
+    }
+  ],
+  "626bd75e47ea7f506e5493c5": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "62987da96188c076bc0d8c51"
+      ],
+      "objectiveIds": [
+        "63ac232087413d64ae0ac23c",
+        "626c3158a371ee3a7a3514cc"
+      ]
+    }
+  ],
+  "639135534b15ca31f76bc317": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "63a399193901f439517cafb6"
+      ],
+      "objectiveIds": [
+        "639135534b15ca31f76bc318"
+      ],
+      "issuedKeyIds": [
+        "63a399193901f439517cafb6"
+      ]
+    },
+    {
+      "kind": "required",
+      "keyIds": [
+        "63a397d3af870e651d58e65b"
+      ],
+      "objectiveIds": [
+        "639135534b15ca31f76bc318"
+      ]
+    }
+  ],
+  "639135a7e705511c8a4a1b78": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "63a39e1d234195315d4020bd"
+      ],
+      "objectiveIds": [
+        "63a7da6f5199ab1f7d4a774a"
+      ]
+    }
+  ],
+  "639135bbc115f907b14700a6": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "63a39e1d234195315d4020bd"
+      ],
+      "objectiveIds": [
+        "63a7d8f404d3dc28a52a2104",
+        "639135bbc115f907b14700a7"
+      ]
+    }
+  ],
+  "639135c3744e452011470807": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "63a39f6e64283b5e9c56b289"
+      ],
+      "objectiveIds": [
+        "63a7d767f32fa1316250c3da"
+      ],
+      "issuedKeyIds": [
+        "63a39f6e64283b5e9c56b289"
+      ]
+    },
+    {
+      "kind": "handover",
+      "keyIds": [
+        "63a39fc0af870e651d58e6ae"
+      ],
+      "objectiveIds": [
+        "6a5a962ba945960673b0e2d2"
+      ]
+    }
+  ],
+  "639135cd8ba6894d155e77cb": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "63a39fc0af870e651d58e6ae"
+      ],
+      "objectiveIds": [
+        "63a7dbefee7b4d0d5507baf8"
+      ]
+    },
+    {
+      "kind": "no_key",
+      "note": "key_route_house_arrest"
+    }
+  ],
+  "639135e8c115f907b14700aa": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "63a39c7964283b5e9c56b280"
+      ],
+      "objectiveIds": [
+        "639135e8c115f907b14700ab"
+      ]
+    }
+  ],
+  "639136fa9444fb141f4e6eee": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "63a39f08cd6db0635c197600"
+      ],
+      "objectiveIds": [
+        "639136fa9444fb141f4e6eef"
+      ]
+    }
+  ],
+  "6391372c8ba6894d155e77d7": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "63a3a93f8a56922e82001f5d"
+      ],
+      "objectiveIds": [
+        "63a7d6d61f06d111271f5aeb"
+      ]
+    }
+  ],
+  "63966fbeea19ac7ed845db2e": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "6398fd8ad3de3849057f5128"
+      ],
+      "objectiveIds": [
+        "63a7cee004d3dc28a52a20f8",
+        "63990a1ddcdd126fef1771c1"
+      ]
+    }
+  ],
+  "63966fccac6f8f3c677b9d89": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5d9f1fa686f774726974a992"
+      ],
+      "objectiveIds": [
+        "6399c929d65735732c6ba766",
+        "6399ca5fe101160ce05706ac"
+      ]
+    }
+  ],
+  "63966ff54c3ef01b6f3ffad8": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5ad5d7d286f77450166e0a89"
+      ],
+      "objectiveIds": [
+        "639a77b97cb1a8023d49f683"
+      ]
+    },
+    {
+      "kind": "required",
+      "keyIds": [
+        "5addaffe86f77470b455f900"
+      ],
+      "objectiveIds": [
+        "639a77b97cb1a8023d49f683"
+      ]
+    },
+    {
+      "kind": "required",
+      "keyIds": [
+        "5e42c81886f7742a01529f57"
+      ],
+      "objectiveIds": [
+        "639a78046402c537c15d012f"
+      ]
+    },
+    {
+      "kind": "required",
+      "keyIds": [
+        "5e42c83786f7742a021fdf3c"
+      ],
+      "objectiveIds": [
+        "639a78c27cb1a8023d49f684"
+      ]
+    }
+  ],
+  "639670029113f06a7c3b2377": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5c1e2d1f86f77431e9280bee"
+      ],
+      "objectiveIds": [
+        "63a7cf9f04d3dc28a52a20fa"
+      ]
+    },
+    {
+      "kind": "required",
+      "keyIds": [
+        "5c1d0f4986f7744bb01837fa"
+      ],
+      "objectiveIds": [
+        "63a7cfe104d3dc28a52a20fc"
+      ]
+    },
+    {
+      "kind": "spawn_dependent",
+      "keyIds": [
+        "5c1e2a1e86f77431ea0ea84c"
+      ],
+      "objectiveIds": [
+        "639ae49a5e3c9b787264d675"
+      ],
+      "note": "key_route_labs_manager"
+    }
+  ],
+  "6396700fea19ac7ed845db32": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "63a39e1d234195315d4020bd"
+      ],
+      "objectiveIds": [
+        "63a7d315f32fa1316250c3d2",
+        "639c39807c1532d85b0162a9"
+      ]
+    }
+  ],
+  "639dbaf17c898a131e1cffff": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "63a39fc0af870e651d58e6ae"
+      ],
+      "objectiveIds": [
+        "6a5a9710671cbfe928bbfde2"
+      ],
+      "issuedKeyIds": [
+        "63a39fc0af870e651d58e6ae"
+      ]
+    },
+    {
+      "kind": "handover",
+      "keyIds": [
+        "63a39f6e64283b5e9c56b289"
+      ],
+      "objectiveIds": [
+        "6a5a96d23542bf577a87a59d"
+      ]
+    },
+    {
+      "kind": "no_key",
+      "objectiveIds": [
+        "63a7cd3aee7b4d0d5507baee"
+      ],
+      "note": "key_route_debtor_hotel"
+    }
+  ],
+  "64ee99639878a0569d6ec8c9": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "64ccc25f95763a1ae376e447"
+      ],
+      "objectiveIds": [
+        "64ee9a979878a0569d6ec8cb",
+        "64ee9b5a1a5f313cb144bf87"
+      ]
+    }
+  ],
+  "64ee9df4496db64f9b7a4432": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "64d4b23dc1b37504b41ac2b6"
+      ],
+      "objectiveIds": [
+        "64eea6059878a0569d6ec98b"
+      ]
+    }
+  ],
+  "64f5e20652fc01298e2c61e3": [
+    {
+      "kind": "spawn_dependent",
+      "keyIds": [
+        "64ccc1fe088064307e14a6f7"
+      ],
+      "objectiveIds": [
+        "64f6a9e6dd44b6417729b535"
+      ],
+      "note": "key_route_beluga"
+    }
+  ],
+  "64f6aafd67e11a7c6206e0d0": [
+    {
+      "kind": "spawn_dependent",
+      "keyIds": [
+        "64ccc206793ca11c8f450a38"
+      ],
+      "objectiveIds": [
+        "64f6aafd67e11a7c6206e0d1"
+      ],
+      "note": "key_route_meeting_room"
+    }
+  ],
+  "64f731ab83cfca080a361e42": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "64ccc246ff54fb38131acf29"
+      ],
+      "objectiveIds": [
+        "64f732240e186112c4455d84"
+      ]
+    }
+  ],
+  "657315e4a6af4ab4b50f3459": [
+    {
+      "kind": "bypass",
+      "keyIds": [
+        "658199aa38c79576a2569e13"
+      ],
+      "objectiveIds": [
+        "65817fbbb454159976c91917"
+      ],
+      "note": "key_route_science_office"
+    }
+  ],
+  "65733403eefc2c312a759ddb": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "6582dbe43a2e5248357dbe9a"
+      ],
+      "objectiveIds": [
+        "65801ad655315fdce2096bec"
+      ]
+    }
+  ],
+  "6573382e557ff128bf3da536": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "6582dbf0b8d7830efc45016f"
+      ],
+      "objectiveIds": [
+        "6573382e557ff128bf3da537"
+      ]
+    }
+  ],
+  "6573397ef3f8344c4575cd87": [
+    {
+      "kind": "spawn_dependent",
+      "keyIds": [
+        "6582dc5740562727a654ebb1"
+      ],
+      "objectiveIds": [
+        "6581676e7a18ff402fd23e68"
+      ],
+      "note": "key_route_real_estate"
+    }
+  ],
+  "669fa3a08b4a64b332041ff7": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "66acd6702b17692df20144c0"
+      ],
+      "objectiveIds": [
+        "66a0e692281e56a89b717b7d"
+      ]
+    }
+  ],
+  "669fa3a3ad7f1eac2607ed48": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5448ba0b4bdc2d02308b456c"
+      ],
+      "objectiveIds": [
+        "66a0f391676953651bd8b796"
+      ]
+    },
+    {
+      "kind": "required",
+      "keyIds": [
+        "5efde6b4f5448336730dbd61"
+      ],
+      "objectiveIds": [
+        "6a6070549ba7daf0a3ca7ae9"
+      ]
+    }
+  ],
+  "66d9cbb67b491f9d5304f6e6": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5448ba0b4bdc2d02308b456c"
+      ],
+      "objectiveIds": [
+        "66db1f94a147d9840ec0dfba"
+      ]
+    }
+  ],
+  "671a49f77d49aea42c029b5f": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "5e42c83786f7742a021fdf3c"
+      ],
+      "objectiveIds": [
+        "671a5941cb557f8656561a12"
+      ]
+    }
+  ],
+  "675c047fa46173572a0bd878": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "6761a6f90575f25e020816a4"
+      ],
+      "objectiveIds": [
+        "675c04b3fc6b273a36ed294a"
+      ]
+    }
+  ],
+  "67a096577e86e067eb045733": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "679b9716597ba2ed120c3d3f"
+      ],
+      "objectiveIds": [
+        "67dbdd819d8208bb2082480e"
+      ]
+    }
+  ],
+  "67a0970744893b9f3f0d9b68": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "679b9716597ba2ed120c3d3f"
+      ]
+    },
+    {
+      "kind": "required",
+      "keyIds": [
+        "679b9819a2f2dd4da9023512"
+      ],
+      "objectiveIds": [
+        "67dbe0f532ff08bfa13237a8"
+      ]
+    }
+  ],
+  "67a09761e720611a6a01f288": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "679bab714e9ca6b3d80586b4"
+      ],
+      "objectiveIds": [
+        "67a0e4e64cb065811d95c6d9"
+      ]
+    }
+  ],
+  "6834233fecd5cf3a440d855b": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "664d4b0103ef2c61246afb56"
+      ],
+      "objectiveIds": [
+        "6834233fecd5cf3a440d855f",
+        "6834233fecd5cf3a440d8561"
+      ]
+    }
+  ],
+  "6834254f2f0e2a7eb90b62ef": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "664d4b0103ef2c61246afb56"
+      ],
+      "objectiveIds": [
+        "6834254f2f0e2a7eb90b62f1"
+      ]
+    }
+  ],
+  "683425dd8f5b18d29a05d9d1": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "664d4b0103ef2c61246afb56"
+      ],
+      "objectiveIds": [
+        "683425dd8f5b18d29a05d9d4",
+        "683425dd8f5b18d29a05d9d6"
+      ]
+    }
+  ],
+  "683427418f5b18d29a05d9e3": [
+    {
+      "kind": "required",
+      "keyIds": [
+        "664d4b0103ef2c61246afb56"
+      ],
+      "objectiveIds": [
+        "683427418f5b18d29a05d9e5",
+        "683427418f5b18d29a05d9e7"
+      ]
+    }
+  ]
+}

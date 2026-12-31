@@ -10,7 +10,7 @@ Quest Screen UI adds a compact **Character → Tasks** screen with trader tabs, 
 
 ## Installation
 
-1. Download `QuestScreenUI-1.0.0-SPT-5.0.0.zip` from [Releases](https://github.com/Moxxaart/Quest-Screen-UI/releases).
+1. Download `QuestScreenUI-1.1.0-SPT-5.0.0.zip` from [Releases](https://github.com/Moxxaart/Quest-Screen-UI/releases).
 2. Close the game and SPT Server. Extract the ZIP into your **SPT 5.0.0** folder and merge the `BepInEx` directory.
 3. Start SPT and open **Character → Tasks**.
 
@@ -23,6 +23,18 @@ This release installs on the client. For SPT 4.1.6, use [version 0.1.19](https:/
 - Expand a quest to **Accept**, **Hand over**, or **Complete** it when the game allows the action. A marker in the row indicates when items can be handed over. [Marker](Screenshots/ItemTransfer.PNG) · [Before handover](Screenshots/ItemTransferBefore.PNG) · [After handover](Screenshots/ItemTransferAfter.PNG)
 - Hover over the diamond for Collector requirements or the quest marker to see which quests it unlocks. The unlock tooltip includes trader portraits and shows progress where a group of quests is required. [Collector marker](Screenshots/CollectorQuestsMark.PNG) · [Quest unlocks](Screenshots/UnlockQuestMark.PNG)
 - **Hide locked** hides locked and timed quests. **Hide completed** hides quests you have turned in. Both filters are saved between sessions.
+
+### Quest keys
+
+Hover over a key icon to see required keys and keycards, alternatives, and routes that skip a locked door. Red means part of the required set is missing. Yellow means you own the full set, with at least one required key in your stash. Green means you are carrying the full set. Optional keys are listed in the tooltip.
+
+**Required quest keys**
+
+![Tooltip with both keys needed for Your Car Needs a Service](Screenshots/Key1.PNG)
+
+**Alternative keys for one door**
+
+![Tooltip with two alternative keys for I Need More Power](Screenshots/Key2.PNG)
 
 ## Settings and translations
 
@@ -39,6 +51,10 @@ The mod reads map requirements from the game's quest data. To correct or add a q
   "67a09673972c11a3f507731d": ["Sandbox", "TarkovStreets"]
 }
 ```
+
+### Custom quest keys
+
+Edit `BepInEx/plugins/QuestScreenUI/quest-keys.json` and restart the client. Each quest template ID maps to a list of requirement groups. Use one `required` group per required key, or one `alternative` group with multiple item template IDs when any of those keys works. For route instructions, use a `note` key and add its text to the locale JSON files.
 
 ## Compatibility
 

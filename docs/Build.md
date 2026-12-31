@@ -10,6 +10,7 @@ The output is in `bin/Release/net10.0/`. For a release ZIP, put these files unde
 
 - `QuestScreenUI.dll`
 - `quest-locations.json`
+- `quest-keys.json`
 - `locales/en.json` and `locales/ru.json`
 - `LICENSE.md` from the repository root
 

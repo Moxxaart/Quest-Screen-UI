@@ -18,7 +18,7 @@ namespace QuestScreenUI;
 public sealed class Plugin : BasePlugin
 {
     public const string Id = "com.moxxaart.questscreenui";
-    public const string Version = "1.0.0";
+    public const string Version = "1.1.0";
     private static readonly Regex SearchMark = new(@"<mark\s*=[^>]*>", RegexOptions.IgnoreCase);
     private static Plugin instance = null!;
     private ConfigEntry<bool> enabledOnOpen = null!;
@@ -27,8 +27,10 @@ public sealed class Plugin : BasePlugin
     private ConfigEntry<bool> showInPersonOffers = null!;
     private ConfigEntry<bool> showCollector = null!;
     private ConfigEntry<bool> showUnlocks = null!;
+    private ConfigEntry<bool> showKeys = null!;
     private QuestRelationSource questRelations = null!;
     private QuestLocations questLocations = null!;
+    private QuestKeyCatalog questKeys = null!;
     private QuestPanel? current;
     private QuestPanel? opening;
     private TasksScreen? sideQuestScreen;
@@ -44,8 +46,10 @@ public sealed class Plugin : BasePlugin
         hideCompleted = Bind("Filters", "settings_filters", "HideCompleted", false, "config_hide_completed");
         showCollector = Bind("Quest markers", "settings_markers", "ShowCollectorMarkers", true, "config_collector");
         showUnlocks = Bind("Quest markers", "settings_markers", "ShowUnlockMarkers", true, "config_unlocks");
-        questLocations = new QuestLocations(Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location)!,
-            "quest-locations.json"));
+        showKeys = Bind("Quest markers", "settings_markers", "ShowKeyMarkers", true, "config_keys");
+        string directory = Path.GetDirectoryName(typeof(Plugin).Assembly.Location)!;
+        questLocations = new QuestLocations(Path.Combine(directory, "quest-locations.json"));
+        questKeys = new QuestKeyCatalog(Path.Combine(directory, "quest-keys.json"));
 
         questRelations = new QuestRelationSource(Path.Combine(BepInEx.Paths.GameRootPath, "SPT_Runtime", "SPT_Data",
             "database", "templates", "quests.json"));
@@ -152,7 +156,8 @@ public sealed class Plugin : BasePlugin
                 plugin.current = new QuestPanel(__instance, questsAdditionalFilter,
                     plugin.hideLocked.Value, plugin.hideCompleted.Value, plugin.RequestRefresh, side ? screen : null,
                     plugin.questRelations, plugin.showCollector.Value, plugin.showUnlocks.Value,
-                    plugin.questLocations, plugin.showInPersonOffers.Value);
+                    plugin.questLocations, plugin.showInPersonOffers.Value,
+                    plugin.showKeys.Value ? plugin.questKeys : null);
             }
 
             var view = plugin.current!;

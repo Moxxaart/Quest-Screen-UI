@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>QuestScreenUI</AssemblyName>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Authors>Moxxaart</Authors>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -13,8 +13,10 @@
     <Using Include="Moxxaart.Spt5" />
     <EmbeddedResource Include="assets/collector-diamond.png" LogicalName="QuestScreenUI.assets.collector-diamond.png" />
     <EmbeddedResource Include="assets/quest-unlocks.png" LogicalName="QuestScreenUI.assets.quest-unlocks.png" />
+    <EmbeddedResource Include="assets/quest-key.png" LogicalName="QuestScreenUI.assets.quest-key.png" />
     <None Update="locales/*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="quest-locations.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="quest-keys.json" CopyToOutputDirectory="PreserveNewest" />
     <Reference Include="0Harmony" HintPath="$(BepInExPath)/0Harmony.dll" Private="false" />
     <Reference Include="BepInEx.Core" HintPath="$(BepInExPath)/BepInEx.Core.dll" Private="false" />
     <Reference Include="BepInEx.Unity.IL2CPP" HintPath="$(BepInExPath)/BepInEx.Unity.IL2CPP.dll" Private="false" />

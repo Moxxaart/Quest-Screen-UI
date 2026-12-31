@@ -10,13 +10,16 @@ using Object = UnityEngine.Object;
 
 namespace QuestScreenUI;
 
-internal sealed class QuestMarkers(bool showCollector, bool showUnlocks) : IDisposable
+internal sealed class QuestMarkers(bool showCollector, bool showUnlocks, QuestKeyCatalog? catalog) : IDisposable
 {
     private const string CollectorName = "Collector quest marker";
     private const string UnlockName = "Quest unlock marker";
+    private const string KeyName = "Quest key marker";
     private const float Width = 22;
     private static Sprite? collectorSprite;
     private static Sprite? unlockSprite;
+    private static Sprite? keySprite;
+    private QuestKeyMarkers? keys = catalog == null ? null : new QuestKeyMarkers(catalog);
     private readonly Dictionary<IntPtr, HoverBinding> hoverTargets = [];
     private readonly Dictionary<string, string?> questNames = new(StringComparer.Ordinal);
     private readonly Dictionary<string, IReadOnlyList<QuestRelations.NextQuest>> visibleLinks = new(StringComparer.Ordinal);
@@ -25,10 +28,11 @@ internal sealed class QuestMarkers(bool showCollector, bool showUnlocks) : IDisp
     private RectTransform? card;
     private Il2CppSystem.Threading.CancellationTokenSource? avatars;
 
-    internal void Bind(NotesTask row, SimpleTooltip? tooltip, QuestRelations? relations, string? questId)
+    internal void Bind(NotesTask row, SimpleTooltip? tooltip, QuestRelations? relations, Quest? quest)
     {
         var title = row._taskLabel.rectTransform;
         var header = title.parent;
+        string? questId = quest?.Template?.Id;
         bool required = showCollector && questId != null && relations?.RequiredForCollector(questId) == true;
         bool alternative = showCollector && questId != null && relations?.CanHelpCollector(questId) == true;
         var related = showUnlocks && questId != null && relations != null ? VisibleLinks(relations, questId) : null;
@@ -68,7 +72,21 @@ internal sealed class QuestMarkers(bool showCollector, bool showUnlocks) : IDisp
                 CloseCard();
         }
 
-        float reserved = showCollector ? 2 * Width + 4 : showUnlocks ? Width + 4 : 0;
+        int slots = showCollector ? 2 : showUnlocks ? 1 : 0;
+        var keyMarker = header.Find(KeyName)?.TryCast<RectTransform>();
+        if (quest != null && keys?.GroupsFor(quest) is { } groups)
+        {
+            keyMarker ??= CreateMarker(KeyName, keySprite ??= LoadSprite("quest-key"));
+            keys.Bind(keyMarker, tooltip, quest, groups);
+            Place(keyMarker, slots++);
+        }
+        else if (keyMarker != null)
+        {
+            keyMarker.gameObject.SetActive(false);
+            keys?.Unbind(keyMarker);
+        }
+
+        float reserved = slots == 0 ? 0 : slots * Width + 4;
         title.offsetMax = new Vector2(-reserved, title.offsetMax.y);
 
         RectTransform CreateMarker(string name, Sprite sprite)
@@ -104,7 +122,24 @@ internal sealed class QuestMarkers(bool showCollector, bool showUnlocks) : IDisp
         return links;
     }
 
-    internal void UpdateHover(QuestController controller)
+    internal void Update(QuestController? controller)
+    {
+        try
+        {
+            keys?.Update(controller);
+        }
+        catch (Exception error)
+        {
+            keys?.Dispose();
+            keys = null;
+            Plugin.Report(error);
+        }
+        UpdateHover(controller);
+    }
+
+    internal void RefreshKeyProgress() => keys?.RefreshProgress();
+
+    private void UpdateHover(QuestController? controller)
     {
         if (hoverTargets.Count == 0)
             return;
@@ -242,6 +277,7 @@ internal sealed class QuestMarkers(bool showCollector, bool showUnlocks) : IDisp
 
     public void Dispose()
     {
+        keys?.Dispose();
         CloseCard();
         hoverTargets.Clear();
     }
